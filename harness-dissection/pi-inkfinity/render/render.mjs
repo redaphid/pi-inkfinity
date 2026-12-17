@@ -136,17 +136,25 @@ export function renderToSvg(scene, opts = {}) {
   const keep = elements.filter((e) => e && !e.isDeleted && (opts.frame ? e.frameId === opts.frame || e.id === opts.frame : true));
   const bg = opts.background || scene?.appState?.viewBackgroundColor || "#efe3c8";
   if (opts.fonts) setFonts(opts.fonts);
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  for (const e of keep) {
-    if (e.type === "frame" && opts.frame && e.id !== opts.frame) continue;
-    const x = num(e.x), y = num(e.y), w = num(e.width), h = num(e.height);
-    minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x + w); maxY = Math.max(maxY, y + h);
+  let minX, minY, width, height, scale;
+  if (opts.viewport) {
+    // Explicit framing: the caller owns the viewBox (parity against a known reference size).
+    ({ x: minX, y: minY, width, height } = opts.viewport);
+    scale = opts.viewport.scale ?? 1;
+  } else {
+    let maxX = -Infinity, maxY = -Infinity;
+    minX = Infinity; minY = Infinity;
+    for (const e of keep) {
+      if (e.type === "frame" && opts.frame && e.id !== opts.frame) continue;
+      const x = num(e.x), y = num(e.y), w = num(e.width), h = num(e.height);
+      minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x + w); maxY = Math.max(maxY, y + h);
+    }
+    if (!isFinite(minX)) { minX = 0; minY = 0; maxX = 800; maxY = 600; }
+    const pad = 24;
+    minX -= pad; minY -= pad; maxX += pad; maxY += pad;
+    width = maxX - minX; height = maxY - minY;
+    scale = opts.width ? opts.width / width : 1;
   }
-  if (!isFinite(minX)) { minX = 0; minY = 0; maxX = 800; maxY = 600; }
-  const pad = 24;
-  minX -= pad; minY -= pad; maxX += pad; maxY += pad;
-  const width = maxX - minX, height = maxY - minY;
-  const scale = opts.width ? opts.width / width : 1;
   const out = [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${r2(minX)} ${r2(minY)} ${r2(width)} ${r2(height)}" width="${Math.round(width * scale)}" height="${Math.round(height * scale)}">`,
     opts.background === null ? "" : `<rect x="${r2(minX)}" y="${r2(minY)}" width="${r2(width)}" height="${r2(height)}" fill="${bg}"/>`,
