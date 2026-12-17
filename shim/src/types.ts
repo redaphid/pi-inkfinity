@@ -14,6 +14,15 @@ export interface SendRecord {
   [key: string]: unknown;
 }
 
+/** A Send after protocol.mjs normalised it: the one shape the rest of the shim handles. */
+export interface Send {
+  id?: string;
+  from?: string;
+  to?: string;
+  text?: string;
+  raw: unknown;
+}
+
 export interface ToolCallResult {
   text: string;
   isError: boolean;
