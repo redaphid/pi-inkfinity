@@ -37,10 +37,17 @@ export default function (pi: ExtensionAPI) {
   const log = (...a: unknown[]) => { if (DEBUG) console.error("[inkfinity]", ...a); };
 
   const kebab = (s: string) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
-  const AGENT = kebab(process.env.PI_INKFINITY_AGENT || `pi-${pi.getSessionName() || process.pid}`) || `pi-${process.pid}`;
+  // pi's action methods (getSessionName etc.) throw during extension loading, so identity is
+  // resolved lazily, on first use (session_start), never at load time.
+  let AGENT = kebab(process.env.PI_INKFINITY_AGENT || `pi-${process.pid}`) || `pi-${process.pid}`;
   // The board wants a unique display name; a collision makes `open` refuse and leaves the session
   // unnamed (unreachable by `send`). Default it to the agent id, which is unique per session.
-  const NAME = (process.env.PI_INKFINITY_NAME || AGENT).slice(0, 32);
+  let NAME = (process.env.PI_INKFINITY_NAME || AGENT).slice(0, 32);
+  function resolveIdentity() {
+    if (process.env.PI_INKFINITY_AGENT) return;
+    const n = kebab(`pi-${pi.getSessionName() || process.pid}`);
+    if (n) { AGENT = n; if (!process.env.PI_INKFINITY_NAME) NAME = n.slice(0, 32); }
+  }
 
   function boardTransport(): Promise<InkfinityTransport> {
     if (connecting) return connecting;
@@ -90,6 +97,7 @@ export default function (pi: ExtensionAPI) {
 
   pi.on("session_start", async (event, ctx) => {
     ctxRef = ctx;
+    try { resolveIdentity(); } catch (e) { log("identity:", (e as Error).message); }
     if (event.reason !== "startup" && event.reason !== "reload") return;
     if (NOWAKE) { ctx.ui.setStatus("inkfinity", `board: ${BOARD} (wake off)`); return; }
     ctx.ui.setStatus("inkfinity", `board: ${BOARD}`);
