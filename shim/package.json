@@ -1,0 +1,11 @@
+{
+  "name": "pi-inkfinity-shim",
+  "version": "0.1.0",
+  "description": "Two pi adapters for Inkfinity: MCP resource subscriptions (the push pi drops) and Inkfinity's skill library as native pi skills. No git, no clone.",
+  "type": "module",
+  "license": "MIT",
+  "keywords": ["pi-package", "pi", "inkfinity", "mcp", "resource-subscriptions", "skills", "sep-2640"],
+  "pi": {
+    "extensions": ["./src/index.ts"]
+  }
+}

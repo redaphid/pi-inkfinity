@@ -16,3 +16,4 @@ parity/out/
 
 # read-only board clone fixture (fetched with a short-lived token)
 fixtures/
+classroom/
