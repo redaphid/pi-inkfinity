@@ -126,3 +126,12 @@ test("the focused frame's own dashed outline is not drawn", () => {
   const svg = renderToSvg(scene([{ ...rect(), id: "f1", type: "frame", name: "F" }]), { frame: "f1" });
   assert.ok(!svg.includes("stroke-dasharray"), "frame outline belongs to chrome, not the renderer");
 });
+
+test("Excalidraw font numbers resolve to their family slots", () => {
+  setFonts({ hand: "Shantell Sans", sans: "Nunito", comic: "Comic Shanns Regular" });
+  const svg = (ff) => renderToSvg(scene([{ ...rect(), type: "text", text: "x", fontFamily: ff }]));
+  assert.match(svg(11), /font-family="Shantell Sans"/);
+  assert.match(svg(6), /font-family="Nunito"/);
+  assert.match(svg(7), /font-family="Comic Shanns Regular"/);
+  setFonts(); // reset
+});

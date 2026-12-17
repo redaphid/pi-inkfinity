@@ -41,13 +41,15 @@ function cornerRadius(el) {
   return 0;
 }
 
-// Excalidraw fontFamily -> ONE family a rasterizer can resolve. usvg (resvg) matches only the
-// first family in a stack and drops the text when it is missing, so a stripped renderer stays on
-// generics unless the board's own fonts are installed. Override with opts.fonts.
-const GENERIC = { hand: "sans-serif", sans: "sans-serif", mono: "monospace" };
+// Excalidraw fontFamily -> a family slot. usvg (resvg) matches only the first family in a stack
+// and drops the text when it is missing, so a stripped renderer resolves one family per slot.
+// 1 Virgil, 2 Helvetica, 3 Cascadia, 5 Excalifont, 6 Nunito, 7 Comic Shanns, 8 Liberation Sans,
+// 9 Lilita One, 11 Shantell Sans (Inkfinity). Override with opts.fonts.
+const FAMILY = { 1: "hand", 2: "sans", 3: "mono", 5: "excalifont", 6: "sans", 7: "comic", 8: "sans", 9: "display", 11: "hand" };
+const GENERIC = { hand: "sans-serif", sans: "sans-serif", mono: "monospace", excalifont: "sans-serif", comic: "sans-serif", display: "sans-serif" };
 let FONTS = { ...GENERIC };
 export function setFonts(f) { FONTS = { ...GENERIC, ...f }; }
-const fontFor = (f) => (f === 3 ? FONTS.mono : f === 1 || f === 11 ? FONTS.hand : FONTS.sans);
+const fontFor = (f) => FONTS[FAMILY[f] ?? "sans"] || FONTS.sans;
 
 function paint(el, theme) {
   const o = num(el.opacity, 100) / 100;

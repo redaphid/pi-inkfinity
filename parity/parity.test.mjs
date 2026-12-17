@@ -17,16 +17,16 @@ const oursDir = path.join(here, "ours");
 const refDir = path.join(here, "ref");
 const outDir = path.join(here, "out");
 
-// Floors ratchet with each accepted milestone. PSNR in dB; SSIM 0..1. Theme milestone:
-// canvas + role/literalColor/dark re-ink wired through resolvePaint.
+// Floors ratchet with each accepted milestone. PSNR in dB; SSIM 0..1. Fonts milestone:
+// board families resolved through fontconfig at the reference viewport.
 const FLOOR = {
-  flavor:       { psnr: 20.30, ssim: 0.885 },
-  visit:        { psnr: 17.80, ssim: 0.791 },
-  "ad-masthead": { psnr: 11.70, ssim: 0.713 },
-  "spec-legend": { psnr: 20.40, ssim: 0.875 },
-  "spec-sources": { psnr: 20.40, ssim: 0.867 },
-  "cli-lab":    { psnr: 18.55, ssim: 0.840 },
-  "spec-map":   { psnr: 18.40, ssim: 0.784 },
+  flavor:       { psnr: 21.10, ssim: 0.906 },
+  visit:        { psnr: 18.38, ssim: 0.817 },
+  "ad-masthead": { psnr: 11.72, ssim: 0.713 },
+  "spec-legend": { psnr: 21.70, ssim: 0.900 },
+  "spec-sources": { psnr: 22.25, ssim: 0.903 },
+  "cli-lab":    { psnr: 23.05, ssim: 0.914 },
+  "spec-map":   { psnr: 18.40, ssim: 0.792 },
 };
 
 function runDiff(frame) {

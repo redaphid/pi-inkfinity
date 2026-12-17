@@ -16,6 +16,29 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const BOARD = path.join(here, "..", "fixtures", "mcp-cli", "mcp-cli.excalidraw");
 const THEME = path.join(here, "theme.json");
 const oursDir = path.join(here, "ours");
+const FONT_DIRS = [
+  path.join(here, "..", "harness-dissection", "pi-inkfinity", "render", "fonts"),
+  path.join(here, "fonts"),
+];
+// The board's families, resolved against the fonts above. Slots match render.mjs's FAMILY map.
+const FONTS = {
+  hand: "Shantell Sans",
+  sans: "Nunito",
+  mono: "Cascadia Code",
+  comic: "Comic Shanns Regular",
+  excalifont: "Excalifont",
+  display: "Lilita One",
+};
+
+/** rsvg-convert resolves fonts through fontconfig, so point it at our dirs plus the system config. */
+function fontEnv() {
+  const cache = path.join(os.tmpdir(), "parity-fontconfig");
+  fs.mkdirSync(cache, { recursive: true });
+  const conf = path.join(cache, "fontconfig.conf");
+  const dirs = FONT_DIRS.map((d) => `  <dir>${d}</dir>`).join("\n");
+  fs.writeFileSync(conf, `<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd">\n<fontconfig>\n  <include>/etc/fonts/fonts.conf</include>\n${dirs}\n  <cachedir>${cache}</cachedir>\n</fontconfig>\n`);
+  return { ...process.env, FONTCONFIG_FILE: conf, XDG_CACHE_HOME: cache };
+}
 
 const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -53,6 +76,7 @@ function renderFrame(scene, frameEl, opts, theme) {
     frame: frameEl.id,
     viewport: { x: vp.x, y: vp.y, width: vp.width, height: vp.height, scale: vp.scale },
     theme: opts.theme ? theme : undefined,
+    fonts: FONTS,
   });
   const tokens = theme?.tokens ?? theme ?? {};
   const appStateBg = scene.appState?.viewBackgroundColor || "#efe3c8";
@@ -62,7 +86,7 @@ function renderFrame(scene, frameEl, opts, theme) {
   fs.writeFileSync(tmp, svg);
   try {
     const out = path.join(oursDir, `${frameEl.id}.png`);
-    execFileSync("rsvg-convert", ["-o", out, tmp], { stdio: ["ignore", "ignore", "inherit"] });
+    execFileSync("rsvg-convert", ["-o", out, tmp], { stdio: ["ignore", "ignore", "inherit"], env: fontEnv() });
     return { frame: frameEl.id, out, vp };
   } finally { fs.rmSync(tmp, { force: true }); }
 }
