@@ -19,12 +19,12 @@ import { InkfinityTransport, DEFAULT_URL, DEFAULT_BOARD } from "./transport.mjs"
 import { InkfinitySkills, DEFAULT_DIR as SKILLS_DIR } from "./skills.mjs";
 
 const URL_ = process.env.PI_INKFINITY_URL || DEFAULT_URL;
-const BOARD = process.env.PI_INKFINITY_BOARD || DEFAULT_BOARD;
+let BOARD = process.env.PI_INKFINITY_BOARD || DEFAULT_BOARD;
 const SKILLS = process.env.PI_INKFINITY_SKILLS ?? "all";
 const NOWAKE = process.env.PI_INKFINITY_NOWAKE === "1";
 const DEBUG = process.env.PI_INKFINITY_DEBUG === "1";
 
-const link = () => `https://draw.hypnodroid.com/b/${BOARD}`;
+const link = () => `${new globalThis.URL(URL_).origin}/b/${BOARD}`;
 
 export default function (pi: ExtensionAPI) {
   let transport: InkfinityTransport | undefined;
@@ -118,10 +118,25 @@ export default function (pi: ExtensionAPI) {
         } catch (e) { log("inbox read failed:", (e as Error).message); }
       });
       t.on("notifications/resources/list_changed", () => { dirty = true; });
+      // After any reconnect, Sends that landed while the stream was down sit only in the inbox.
+      t.on("inkfinity/resync", async () => {
+        try { surface(JSON.parse(await t.readResource(t.inbox))?.sends ?? []); }
+        catch (e) { log("resync read failed:", (e as Error).message); }
+      });
     } catch (e) {
       ctx.ui.notify(`Inkfinity: ${(e as Error).message}`, "warn");
       ctxRef?.ui.setStatus("inkfinity", `board: ${BOARD} (offline)`);
     }
+  });
+
+  // Tell the model who it is on the board. The shim's session and pi's own `draw` MCP session are
+  // different sessions; a Send is addressed to THIS name, so the model must `open`/`say` as it.
+  pi.on("before_agent_start", (event) => {
+    if (NOWAKE) return undefined;
+    return {
+      systemPrompt: `${event.systemPrompt}\n\nInkfinity: you are reachable on board "${BOARD}" as agent "${AGENT}" (display name "${NAME}"). ` +
+        `When you use the draw tools, pass agent "${AGENT}" so replies and Sends reach you. Use board_follow to move to another board.`,
+    };
   });
 
   pi.on("session_shutdown", () => {
@@ -162,6 +177,24 @@ export default function (pi: ExtensionAPI) {
         content: [{ type: "text", text: r.isError ? `refused: ${r.text}` : r.text || "sent" }],
         details: { sent: !r.isError, to: params.to ?? null },
       };
+    },
+  });
+
+  pi.registerTool({
+    name: "board_follow",
+    label: "Follow board",
+    description: "Move this session's wake subscription (and board_send) to another Inkfinity board, so Sends there reach you.",
+    parameters: Type.Object({ board: Type.String({ description: "the board name", maxLength: 128 }) }),
+    async execute(_id, params) {
+      const t = await boardTransport();
+      try {
+        await t.setBoard(params.board);
+        BOARD = params.board;
+        ctxRef?.ui.setStatus("inkfinity", `board: ${BOARD}`);
+        return { content: [{ type: "text", text: `following ${BOARD} (${link()})` }], details: { board: BOARD } };
+      } catch (e) {
+        return { content: [{ type: "text", text: `refused: ${(e as Error).message}` }], details: { board: BOARD } };
+      }
     },
   });
 

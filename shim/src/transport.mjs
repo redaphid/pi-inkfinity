@@ -52,12 +52,16 @@ export class InkfinityTransport {
     this.inbox = `draw://boards/${this.board}/inbox`;
     this.connected = false;
     this.#id = 0;
+    this.timeoutMs = opts.timeoutMs ?? 30000;
+    this.idleMs = opts.idleMs ?? 300000;
+    this.#reconnecting = null;
+    this.announce = true;
     this.#handlers = new Map();
     this.#closed = false;
     this.#stream = null;
     this.#ctrl = null;
   }
-  #id; #handlers; #closed; #stream; #ctrl;
+  #id; #reconnecting; #handlers; #closed; #stream; #ctrl;
 
   headers(extra = {}) {
     return {
@@ -69,11 +73,29 @@ export class InkfinityTransport {
     };
   }
 
-  async post(body, extraHeaders = {}) {
-    const res = await fetch(this.url, { method: "POST", headers: this.headers(extraHeaders), body: JSON.stringify(body) });
-    if (res.status === 401) throw new Error("Inkfinity rejected the token; run /mcp login draw");
-    if (this.#stream === null && res.headers.get("mcp-session-id")) this.sessionId = res.headers.get("mcp-session-id");
+  async post(body, extraHeaders = {}, { init = false, retried = false } = {}) {
+    const res = await fetch(this.url, {
+      method: "POST", headers: this.headers(extraHeaders), body: JSON.stringify(body),
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    if (res.status === 401) {
+      // pi may have refreshed the stored token since we read it: pick it up once before giving up.
+      if (!retried && !process.env.PI_INKFINITY_TOKEN) {
+        let fresh = null;
+        try { fresh = readToken(this.url); } catch { /* fall through */ }
+        if (fresh && fresh !== this.token) { this.token = fresh; return this.post(body, extraHeaders, { init, retried: true }); }
+      }
+      throw new Error("Inkfinity rejected the token; run /mcp login draw");
+    }
+    // A dead session answers 404 (or 400 "session"): start over once, then replay the call.
+    if (!init && !retried && !this.#reconnecting && this.sessionId && (res.status === 404 || res.status === 400) && body.method !== "initialize") {
+      this.log(`session lost (${res.status}); reconnecting`);
+      await this.reconnect();
+      return this.post(body, extraHeaders, { init, retried: true });
+    }
+    if (init && res.headers.get("mcp-session-id")) this.sessionId = res.headers.get("mcp-session-id");
     const text = await res.text();
+    if (!res.ok && !text) throw new Error(`HTTP ${res.status}`);
     if (text.includes("event-stream") || text.includes("data:")) return parseSSE(text);
     try { return [JSON.parse(text)]; } catch { return []; }
   }
@@ -88,13 +110,15 @@ export class InkfinityTransport {
 
   /** Connect, advertise resource-subscribe, and (optionally) announce on the board. One handshake. */
   async connect({ announce = true } = {}) {
+    this.announce = announce;
+    this.sessionId = null;
     this.token = this.token || readToken(this.url);
     const id = ++this.#id;
     const msgs = await this.post({ jsonrpc: "2.0", id, method: "initialize", params: {
       protocolVersion: "2025-11-25",
       capabilities: { resources: { subscribe: true }, tools: {} },
       clientInfo: { name: `pi-inkfinity-shim/${this.agent}`, version: "0.1.0" },
-    }});
+    }}, {}, { init: true });
     this.capabilities = msgs.find((m) => m.id === id)?.result?.capabilities ?? null;
     await this.post({ jsonrpc: "2.0", method: "notifications/initialized", params: {} });
     this.connected = true;
@@ -111,6 +135,39 @@ export class InkfinityTransport {
       this.opened = text;
     }
     return this.capabilities;
+  }
+
+  /** Re-handshake, re-open and re-subscribe on a fresh session. One at a time; callers share it. */
+  reconnect() {
+    if (this.#reconnecting) return this.#reconnecting;
+    this.#reconnecting = (async () => {
+      try {
+        await this.connect({ announce: this.announce });
+        await this.subscribeInbox();
+        this.dispatch({ method: "inkfinity/resync", params: {} });
+      } finally { this.#reconnecting = null; }
+    })();
+    return this.#reconnecting;
+  }
+
+  /** Move this session (and its wake subscription) to another board. */
+  async setBoard(board) {
+    if (board === this.board) return;
+    try { await this.unsubscribeInbox(); } catch { /* old board may be gone */ }
+    const prev = [this.board, this.inbox];
+    this.board = board; this.inbox = `draw://boards/${board}/inbox`;
+    try {
+      const r = await this.rpc("tools/call", { name: "open", arguments: {
+        boardName: board, agent: this.agent, avatar: this.avatar, ...(this.name ? { name: this.name } : {}),
+      }});
+      if (r?.isError) throw new Error(`open refused: ${(r?.content?.[0]?.text ?? "").slice(0, 300)}`);
+      await this.subscribeInbox();
+    } catch (e) {
+      [this.board, this.inbox] = prev;
+      try { await this.subscribeInbox(); } catch { /* best effort */ }
+      throw e;
+    }
+    this.dispatch({ method: "inkfinity/resync", params: {} });
   }
 
   /** Subscribe to the board's inbox. Returns the server's honoured result. */
@@ -151,12 +208,18 @@ export class InkfinityTransport {
       try {
         const res = await fetch(this.url, { headers: this.headers({ accept: "text/event-stream" }), signal: this.#ctrl.signal });
         this.#stream = res;
+        if (res.status === 404 || res.status === 400) { try { await this.reconnect(); } catch { /* backoff */ } }
         if (!res.ok || !res.body) throw new Error(`stream ${res.status}`);
         tries = 0;
+        // Anything sent while the stream was down is only in the inbox: have the owner re-read it.
+        this.dispatch({ method: "inkfinity/resync", params: {} });
         const rd = res.body.getReader(), dec = new TextDecoder();
-        let buf = "";
+        let buf = "", idle;
         for (;;) {
-          const { value, done } = await rd.read();
+          const { value, done } = await Promise.race([
+            rd.read(),
+            new Promise((_, rej) => { idle = setTimeout(() => rej(new Error("stream idle")), this.idleMs); }),
+          ]).finally(() => clearTimeout(idle));
           if (done) break;
           buf += dec.decode(value, { stream: true });
           let i;
@@ -174,7 +237,10 @@ export class InkfinityTransport {
       const wait = backoff[Math.min(tries++, backoff.length - 1)];
       this.log(`reconnecting in ${wait}ms`);
       await new Promise((r) => setTimeout(r, wait));
-      try { await this.subscribeInbox(); } catch { /* retry on next loop */ }
+      try { await this.subscribeInbox(); } catch (e) {
+        // a subscribe that fails here usually means the session died: rebuild it
+        try { await this.reconnect(); } catch (e2) { this.log("reconnect failed:", e2?.message); }
+      }
     }
   }
 
