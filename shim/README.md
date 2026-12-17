@@ -34,6 +34,7 @@ pi install /path/to/pi-mod/shim           # or: pi -e ./shim/src/index.ts for on
 | `PI_INKFINITY_CACHE` | `~/.cache/pi-inkfinity/skills` | where the skill library is materialized |
 | `PI_INKFINITY_TOKEN` | stored `/mcp login draw` token | an explicit bearer token |
 | `PI_INKFINITY_NOWAKE` | — | `1` disables the subscription wake |
+| `PI_INKFINITY_HEARTBEAT_MS` | `60000` | presence heartbeat interval (the server drops an agent idle for 5 min) |
 | `PI_INKFINITY_DEBUG` | — | `1` logs the transport to stderr |
 
 ## What the model gets

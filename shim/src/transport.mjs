@@ -57,12 +57,14 @@ export class InkfinityTransport {
     this.idleMs = opts.idleMs ?? 300000;
     this.#reconnecting = null;
     this.announce = true;
+    this.lastBeat = 0;
+    this.#beat = null;
     this.#handlers = new Map();
     this.#closed = false;
     this.#stream = null;
     this.#ctrl = null;
   }
-  #id; #reconnecting; #handlers; #closed; #stream; #ctrl;
+  #beat; #id; #reconnecting; #handlers; #closed; #stream; #ctrl;
 
   headers(extra = {}) {
     return {
@@ -253,7 +255,26 @@ export class InkfinityTransport {
     }
   }
 
-  close() { this.#closed = true; this.#ctrl?.abort(); }
+  /**
+   * Keep this agent on the board's roster. The server lists an agent while it was active in the
+   * last 5 minutes (board.ts LIVE_MS), so a quiet session would drop off. Any tool call counts as
+   * activity; `read({presence})` is the cheapest and never reaches the model. A failed beat is not
+   * fatal: post() already rebuilds a dead session, and the next beat retries.
+   */
+  startHeartbeat({ everyMs = 60000, onBeat } = {}) {
+    this.stopHeartbeat();
+    const beat = async () => {
+      if (this.#closed || this.#reconnecting) return;
+      try { await this.call("read", { presence: true }); this.lastBeat = Date.now(); onBeat?.(true); }
+      catch (e) { this.log("heartbeat failed:", e?.message ?? e); onBeat?.(false, e); }
+    };
+    this.#beat = setInterval(beat, everyMs);
+    this.#beat.unref?.(); // never keep the process alive for a heartbeat
+    return beat;
+  }
+  stopHeartbeat() { if (this.#beat) clearInterval(this.#beat); this.#beat = null; }
+
+  close() { this.#closed = true; this.stopHeartbeat(); this.#ctrl?.abort(); }
 }
 
 export { DEFAULT_URL, DEFAULT_BOARD, parseSSE };

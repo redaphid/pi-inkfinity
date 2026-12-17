@@ -55,7 +55,7 @@ export function registerInkfinityCommand(pi: ExtensionAPI, state: ShimState): vo
       const dir = skillsCacheDir();
       const names = fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => n !== "manifest.json") : [];
       ctx.ui.notify(
-        `board:  ${state.board}\nlink:   ${link(state)}\nwake:   ${state.config.nowake ? "off" : (state.transport ? "subscribed" : "connecting")}\nskills: ${names.length} in ${dir}`,
+        `board:  ${state.board}\nlink:   ${link(state)}\nwake:   ${state.config.nowake ? "off" : (state.transport ? "subscribed" : "connecting")}\nbeat:   ${state.transport?.lastBeat ? `${Math.round((Date.now() - state.transport.lastBeat) / 1000)}s ago` : "none yet"}\nskills: ${names.length} in ${dir}`,
         "info",
       );
     },

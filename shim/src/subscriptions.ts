@@ -11,6 +11,7 @@ interface ResourceUpdatedParams {
 export async function openInboxSubscription(state: ShimState, ctx: ExtensionContext): Promise<void> {
   const t = await boardTransport(state);
   await t.subscribeInbox();
+  t.startHeartbeat({ everyMs: Number(process.env.PI_INKFINITY_HEARTBEAT_MS) || 60000 });
   t.listen({ signal: ctx.signal }).catch((e: Error) => log(state, "listen ended:", e?.message));
 
   // The body arrives inline on this channel; `meta` carries the routing fields.

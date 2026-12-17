@@ -28,6 +28,17 @@ live = "gone"; // server forgets the session
 const r = await t.call("send", { note: "x" });
 assert.equal(r.text, "ok"); assert.equal(opens, 2); assert.ok(subs >= 1); assert.ok(resyncs >= 1);
 console.log("session loss: reconnected and replayed");
+// heartbeat: beats fire as read({presence}) calls and survive a lost session
+let beats = 0; const orig = t.call.bind(t);
+t.call = async (tool, args) => { if (tool === "read" && args?.presence) beats++; return orig(tool, args); };
+t.startHeartbeat({ everyMs: 30 });
+await new Promise((r) => setTimeout(r, 200));
+assert.ok(beats >= 3, `expected >=3 beats, got ${beats}`); assert.ok(t.lastBeat > 0);
+live = "gone-again";
+const before = beats; await new Promise((r) => setTimeout(r, 300));
+assert.ok(beats > before, "heartbeat keeps going after session loss");
+t.stopHeartbeat();
+console.log("heartbeat: beats fire and survive session loss");
 goodToken = "t2"; // 401 with no fresh token on disk must surface a clear error
 await assert.rejects(t.call("send", { note: "y" }), /rejected the token/);
 console.log("401: clear error");
