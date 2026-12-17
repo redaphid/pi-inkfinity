@@ -8,3 +8,11 @@ harness-dissection/transport/*.png
 harness-dissection/**/*.png
 node_modules/
 *.log
+
+# parity harness artifacts (regenerate with parity/capture.mjs + render-ours.mjs)
+parity/ref/
+parity/ours/
+parity/out/
+
+# read-only board clone fixture (fetched with a short-lived token)
+fixtures/

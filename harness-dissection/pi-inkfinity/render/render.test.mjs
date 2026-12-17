@@ -99,3 +99,64 @@ test("fonts can be overridden", () => {
   assert.match(svg, /font-family="Fira Code"/);
   setFonts(); // reset
 });
+
+const DARK = { tokens: { color: { canvas: { $value: "#0e1630" } } } };
+
+test("a dark theme re-inks a non-literal stroke", () => {
+  const svg = renderToSvg(scene([rect({ strokeColor: "#1e1e1e" })]), { theme: DARK });
+  assert.match(svg, /stroke="#d3d3d3"/);
+});
+
+test("literalColor keeps the stored stroke under a dark theme", () => {
+  const svg = renderToSvg(scene([rect({ strokeColor: "#1e1e1e", customData: { literalColor: true } })]), { theme: DARK });
+  assert.match(svg, /stroke="#1e1e1e"/);
+});
+
+test("the theme canvas is the background", () => {
+  const svg = renderToSvg(scene([rect()]), { theme: DARK });
+  assert.match(svg, /fill="#0e1630"/);
+});
+
+test("an explicit background beats the theme canvas", () => {
+  const svg = renderToSvg(scene([rect()]), { theme: DARK, background: "#ffffff" });
+  assert.match(svg, /fill="#ffffff"/);
+});
+
+test("the focused frame's own dashed outline is not drawn", () => {
+  const svg = renderToSvg(scene([{ ...rect(), id: "f1", type: "frame", name: "F" }]), { frame: "f1" });
+  assert.ok(!svg.includes("stroke-dasharray"), "frame outline belongs to chrome, not the renderer");
+});
+
+test("Excalidraw font numbers resolve to their family slots", () => {
+  setFonts({ hand: "Shantell Sans", sans: "Nunito", comic: "Comic Shanns Regular" });
+  const svg = (ff) => renderToSvg(scene([{ ...rect(), type: "text", text: "x", fontFamily: ff }]));
+  assert.match(svg(11), /font-family="Shantell Sans"/);
+  assert.match(svg(6), /font-family="Nunito"/);
+  assert.match(svg(7), /font-family="Comic Shanns Regular"/);
+  setFonts(); // reset
+});
+
+test("a roughness-1 shape is drawn as rough paths, not clean vectors", () => {
+  const svg = renderToSvg(scene([rect({ roughness: 1 })]));
+  assert.ok(!svg.includes('<rect x="0" y="0" width="200"'), "no clean rect for a rough element");
+  assert.match(svg, /<path d="M/);
+});
+
+test("roughness 0 stays on clean vectors", () => {
+  const svg = renderToSvg(scene([rect({ roughness: 0 })]));
+  assert.match(svg, /<rect x="0" y="0" width="200" height="100" rx="0"/);
+});
+
+test("rough strokes are seed-deterministic", () => {
+  const a = renderToSvg(scene([rect({ roughness: 1, seed: 42 })]));
+  const b = renderToSvg(scene([rect({ roughness: 1, seed: 42 })]));
+  assert.equal(a, b);
+});
+
+test("arrowhead types: 'arrow' is a V, 'triangle' is filled", () => {
+  const base = { ...rect(), type: "arrow", x: 0, y: 0, points: [[0, 0], [100, 0]], strokeColor: "#ff0000" };
+  const v = renderToSvg(scene([{ ...base, endArrowhead: "arrow" }]));
+  const t = renderToSvg(scene([{ ...base, endArrowhead: "triangle" }]));
+  assert.match(v, /M100 0 L[0-9.-]+ [0-9.-]+ M100 0 L/, "V drawn from the tip");
+  assert.match(t, /Z" fill="#ff0000"/, "filled triangle");
+});
