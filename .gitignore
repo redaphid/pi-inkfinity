@@ -1,0 +1,10 @@
+# board clones — separate repos, large, fetched with short-lived tokens
+harness-dissection/mcp-cli/
+harness-dissection/inkfinity-board/
+harness-dissection/inkfinity-library/
+harness-dissection/ws/
+# render artifacts
+harness-dissection/transport/*.png
+harness-dissection/**/*.png
+node_modules/
+*.log
