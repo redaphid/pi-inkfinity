@@ -10,6 +10,7 @@
 //   notifications/claude/channel     { content, meta }   (the body, inline)
 // on the held-open stream.
 import fs from "node:fs";
+import { parseInbox, openArguments } from "./protocol.mjs";
 
 const DEFAULT_URL = "https://draw.hypnodroid.com/mcp";
 const DEFAULT_BOARD = "cc-inkfinity-movement";
@@ -123,13 +124,12 @@ export class InkfinityTransport {
     await this.post({ jsonrpc: "2.0", method: "notifications/initialized", params: {} });
     this.connected = true;
     if (announce) {
-      // `open` takes boardName, not the `board` every other tool takes: call it raw.
+      // `open` takes boardName, not the `board` every other tool takes: protocol.mjs owns that key.
       // A tool error comes back as `isError`, not a JSON-RPC error, so check it: a refused open
       // (a display name that is taken) would otherwise leave this session unnamed and unreachable.
-      const r = await this.rpc("tools/call", { name: "open", arguments: {
-        boardName: this.board, agent: this.agent, avatar: this.avatar,
-        ...(this.name ? { name: this.name } : {}),
-      }});
+      const r = await this.rpc("tools/call", { name: "open", arguments:
+        openArguments({ boardName: this.board, agent: this.agent, avatar: this.avatar, name: this.name }),
+      });
       const text = r?.content?.[0]?.text ?? "";
       if (r?.isError) throw new Error(`open refused: ${text.slice(0, 300)}`);
       this.opened = text;
@@ -157,9 +157,9 @@ export class InkfinityTransport {
     const prev = [this.board, this.inbox];
     this.board = board; this.inbox = `draw://boards/${board}/inbox`;
     try {
-      const r = await this.rpc("tools/call", { name: "open", arguments: {
-        boardName: board, agent: this.agent, avatar: this.avatar, ...(this.name ? { name: this.name } : {}),
-      }});
+      const r = await this.rpc("tools/call", { name: "open", arguments:
+        openArguments({ boardName: board, agent: this.agent, avatar: this.avatar, name: this.name }),
+      });
       if (r?.isError) throw new Error(`open refused: ${(r?.content?.[0]?.text ?? "").slice(0, 300)}`);
       await this.subscribeInbox();
     } catch (e) {
@@ -184,6 +184,15 @@ export class InkfinityTransport {
   async readResource(uri) {
     const r = await this.rpc("resources/read", { uri });
     return r?.contents?.[0]?.text ?? "";
+  }
+
+  /**
+   * Read this session's inbox and decode it through protocol.mjs. Returns the stable
+   * `{ id, from, to, text, raw }` array; never throws on a shape it cannot parse (that is []).
+   * Reading acks the Sends, exactly as readResource does.
+   */
+  async readInbox() {
+    return parseInbox(await this.readResource(this.inbox));
   }
 
   on(method, handler) {
