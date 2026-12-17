@@ -66,16 +66,24 @@ function paint(el, theme) {
 const absPoints = (el) => (el.points || []).map(([px, py]) => [num(el.x) + px, num(el.y) + py]);
 
 function arrowhead(pts, atEnd, el, stroke) {
+  const type = atEnd ? el.endArrowhead ?? "arrow" : el.startArrowhead ?? null;
+  if (!type) return "";
   const n = pts.length;
   if (n < 2) return "";
   const [a, b] = atEnd ? [pts[n - 2], pts[n - 1]] : [pts[1], pts[0]];
   const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1;
   const ux = dx / len, uy = dy / len;
-  const size = Math.max(9, Math.min(30, num(el.strokeWidth, 1) * 6));
+  const sw = num(el.strokeWidth, 1);
+  const size = Math.max(9, Math.min(30, sw * 6));
   const px = -uy, py = ux;
+  const opacity = r2(num(el.opacity, 100) / 100);
   const x1 = b[0] - ux * size + px * size * 0.55, y1 = b[1] - uy * size + py * size * 0.55;
   const x2 = b[0] - ux * size - px * size * 0.55, y2 = b[1] - uy * size - py * size * 0.55;
-  return `<path d="M${r2(b[0])} ${r2(b[1])} L${r2(x1)} ${r2(y1)} L${r2(x2)} ${r2(y2)} Z" fill="${stroke}" opacity="${r2(num(el.opacity, 100) / 100)}"/>`;
+  // Excalidraw "arrow" is a V of two strokes; "triangle" is a filled head.
+  if (type === "arrow") {
+    return `<path d="M${r2(b[0])} ${r2(b[1])} L${r2(x1)} ${r2(y1)} M${r2(b[0])} ${r2(b[1])} L${r2(x2)} ${r2(y2)}" fill="none" stroke="${stroke}" stroke-width="${r2(sw)}" stroke-linecap="round" stroke-linejoin="round" opacity="${opacity}"/>`;
+  }
+  return `<path d="M${r2(b[0])} ${r2(b[1])} L${r2(x1)} ${r2(y1)} L${r2(x2)} ${r2(y2)} Z" fill="${stroke}" opacity="${opacity}"/>`;
 }
 
 const rotated = (el, inner) => {

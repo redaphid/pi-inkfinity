@@ -152,3 +152,11 @@ test("rough strokes are seed-deterministic", () => {
   const b = renderToSvg(scene([rect({ roughness: 1, seed: 42 })]));
   assert.equal(a, b);
 });
+
+test("arrowhead types: 'arrow' is a V, 'triangle' is filled", () => {
+  const base = { ...rect(), type: "arrow", x: 0, y: 0, points: [[0, 0], [100, 0]], strokeColor: "#ff0000" };
+  const v = renderToSvg(scene([{ ...base, endArrowhead: "arrow" }]));
+  const t = renderToSvg(scene([{ ...base, endArrowhead: "triangle" }]));
+  assert.match(v, /M100 0 L[0-9.-]+ [0-9.-]+ M100 0 L/, "V drawn from the tip");
+  assert.match(t, /Z" fill="#ff0000"/, "filled triangle");
+});
