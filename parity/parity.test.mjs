@@ -17,16 +17,16 @@ const oursDir = path.join(here, "ours");
 const refDir = path.join(here, "ref");
 const outDir = path.join(here, "out");
 
-// Floors ratchet with each accepted milestone. PSNR in dB; SSIM 0..1. Fonts milestone:
-// board families resolved through fontconfig at the reference viewport.
+// Floors ratchet with each accepted milestone. PSNR in dB; SSIM 0..1. Roughness milestone:
+// element roughness > 0 routes shapes through vendored roughjs with Excalidraw's options.
 const FLOOR = {
-  flavor:       { psnr: 21.10, ssim: 0.906 },
-  visit:        { psnr: 18.38, ssim: 0.817 },
+  flavor:       { psnr: 21.13, ssim: 0.908 },
+  visit:        { psnr: 18.32, ssim: 0.820 },
   "ad-masthead": { psnr: 11.72, ssim: 0.713 },
-  "spec-legend": { psnr: 21.70, ssim: 0.900 },
+  "spec-legend": { psnr: 22.80, ssim: 0.923 },
   "spec-sources": { psnr: 22.25, ssim: 0.903 },
-  "cli-lab":    { psnr: 23.05, ssim: 0.914 },
-  "spec-map":   { psnr: 18.40, ssim: 0.792 },
+  "cli-lab":    { psnr: 23.20, ssim: 0.916 },
+  "spec-map":   { psnr: 18.44, ssim: 0.793 },
 };
 
 function runDiff(frame) {

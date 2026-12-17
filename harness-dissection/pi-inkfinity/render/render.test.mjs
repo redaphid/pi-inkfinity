@@ -135,3 +135,20 @@ test("Excalidraw font numbers resolve to their family slots", () => {
   assert.match(svg(7), /font-family="Comic Shanns Regular"/);
   setFonts(); // reset
 });
+
+test("a roughness-1 shape is drawn as rough paths, not clean vectors", () => {
+  const svg = renderToSvg(scene([rect({ roughness: 1 })]));
+  assert.ok(!svg.includes('<rect x="0" y="0" width="200"'), "no clean rect for a rough element");
+  assert.match(svg, /<path d="M/);
+});
+
+test("roughness 0 stays on clean vectors", () => {
+  const svg = renderToSvg(scene([rect({ roughness: 0 })]));
+  assert.match(svg, /<rect x="0" y="0" width="200" height="100" rx="0"/);
+});
+
+test("rough strokes are seed-deterministic", () => {
+  const a = renderToSvg(scene([rect({ roughness: 1, seed: 42 })]));
+  const b = renderToSvg(scene([rect({ roughness: 1, seed: 42 })]));
+  assert.equal(a, b);
+});

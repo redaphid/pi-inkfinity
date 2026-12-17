@@ -8,6 +8,7 @@
 // Input: a .excalidraw file ({type,elements,appState,files}) or {elements:[...]} or an array.
 // Rasterize the SVG with resvg / resvg-wasm / rsvg-convert (view.sh does this).
 import fs from "node:fs";
+import rough from "./rough.mjs";
 import { resolvePaint } from "../src/semantics.mjs";
 
 const ROUND = { LEGACY: 1, PROPORTIONAL: 2, ADAPTIVE: 3 };
@@ -84,15 +85,106 @@ const rotated = (el, inner) => {
   return `<g transform="rotate(${r2((a * 180) / Math.PI)} ${r2(cx)} ${r2(cy)})">${inner}</g>`;
 };
 
+// --- roughjs: Excalidraw's stroke generator. Pure JS, seed-deterministic, no DOM. ---
+const RGH = rough.generator();
+const ROUGHNESS_CARTOONIST = 2;
+const ROUNDABLE = new Set(["rectangle", "diamond", "ellipse", "image"]);
+const ROUGH_TYPES = new Set(["rectangle", "diamond", "ellipse", "line", "arrow"]);
+
+/** Excalidraw's getDashArray: dashed [8, 8+sw], dotted [1.5, 6+sw]. */
+function dashArray(el) {
+  const sw = num(el.strokeWidth, 1);
+  if (el.strokeStyle === "dashed") return [8, 8 + sw];
+  if (el.strokeStyle === "dotted") return [1.5, 6 + sw];
+  return null;
+}
+
+/** Excalidraw shrinks roughness on tiny shapes so they stay legible. */
+function adjustRoughness(el) {
+  const roughness = num(el.roughness, 1);
+  const maxSize = Math.max(Math.abs(num(el.width)), Math.abs(num(el.height)));
+  const minSize = Math.min(Math.abs(num(el.width)), Math.abs(num(el.height)));
+  if (
+    (minSize >= 20 && maxSize >= 50) ||
+    (minSize >= 15 && el.roundness && ROUNDABLE.has(el.type)) ||
+    ((el.type === "line" || el.type === "arrow") && maxSize >= 50)
+  ) return roughness;
+  return Math.min(roughness / (maxSize < 10 ? 3 : 2), 2.5);
+}
+
+function roughOptions(el, theme, continuous = false) {
+  const { stroke, fill } = resolveColors(el, theme);
+  const sw = num(el.strokeWidth, 1);
+  const o = {
+    seed: num(el.seed, 1),
+    strokeLineDash: dashArray(el) || undefined,
+    disableMultiStroke: el.strokeStyle !== "solid",
+    strokeWidth: el.strokeStyle !== "solid" ? sw + 0.5 : sw,
+    fillWeight: sw / 2,
+    hachureGap: sw * 4,
+    roughness: adjustRoughness(el),
+    stroke,
+    preserveVertices: continuous || num(el.roughness, 0) < ROUGHNESS_CARTOONIST,
+  };
+  if (el.type === "rectangle" || el.type === "diamond" || el.type === "ellipse") {
+    o.fillStyle = el.fillStyle || "hachure";
+    o.fill = fill === "none" ? undefined : fill;
+    if (el.type === "ellipse") o.curveFitting = 1;
+  }
+  return o;
+}
+
+/** One rough drawable -> SVG paths. `toPaths` already splits stroke, solid fill and hachure. */
+function drawableToSvg(drawable, el) {
+  const dash = dashArray(el);
+  const dashAttr = dash ? ` stroke-dasharray="${dash.join(" ")}"` : "";
+  return (drawable?.sets ?? []).flatMap((set) => {
+    const d = RGH.opsToPath(set);
+    const isStroke = set.type === "path" || set.type === "fillSketch";
+    const stroke = set.type === "path" ? drawable.options.stroke : drawable.options.fill;
+    const sw = set.type === "path" ? drawable.options.strokeWidth : drawable.options.fillWeight;
+    const fill = set.type === "fillPath" ? drawable.options.fill : "none";
+    return [`<path d="${d}" fill="${fill}" stroke="${isStroke ? stroke : "none"}" stroke-width="${isStroke ? sw : 0}"${isStroke ? dashAttr : ""} stroke-linecap="round" stroke-linejoin="round"/>`];
+  }).join("");
+}
+
+/** A roughjs drawable for a shape, in local coordinates (caller translates by x,y). */
+function roughShape(el, theme) {
+  const w = num(el.width), h = num(el.height);
+  if (el.type === "rectangle") {
+    const r = cornerRadius(el);
+    if (r > 0) {
+      const d = `M ${r} 0 L ${w - r} 0 Q ${w} 0, ${w} ${r} L ${w} ${h - r} Q ${w} ${h}, ${w - r} ${h} L ${r} ${h} Q 0 ${h}, 0 ${h - r} L 0 ${r} Q 0 0, ${r} 0`;
+      return RGH.path(d, roughOptions(el, theme, true));
+    }
+    return RGH.rectangle(0, 0, w, h, roughOptions(el, theme));
+  }
+  if (el.type === "diamond") return RGH.polygon([[w / 2, 0], [w, h / 2], [w / 2, h], [0, h / 2]], roughOptions(el, theme));
+  if (el.type === "ellipse") return RGH.ellipse(w / 2, h / 2, w, h, roughOptions(el, theme));
+  if (el.type === "line" || el.type === "arrow") {
+    const pts = (el.points?.length ? el.points : [[0, 0]]).map(([a, b]) => [num(a), num(b)]);
+    const o = roughOptions(el, theme);
+    if (el.roundness) return RGH.curve(pts, o);
+    return o.fill ? RGH.polygon(pts, o) : RGH.linearPath(pts, o);
+  }
+  return null;
+}
+
 function renderElement(el, theme) {
   if (!el || el.isDeleted) return "";
   const x = num(el.x), y = num(el.y), w = num(el.width), h = num(el.height);
+  const opacity = r2(num(el.opacity, 100) / 100);
+  if (ROUGH_TYPES.has(el.type) && num(el.roughness, 0) > 0) {
+    const inner = drawableToSvg(roughShape(el, theme), el);
+    const head = el.type === "arrow"
+      ? `${el.startArrowhead ? arrowhead(el.points, false, el, resolveColors(el, theme).stroke) : ""}${el.endArrowhead === null ? "" : arrowhead(el.points, true, el, resolveColors(el, theme).stroke)}`
+      : "";
+    return rotated(el, `<g transform="translate(${r2(x)} ${r2(y)})" opacity="${opacity}">${inner}${head}</g>`);
+  }
   switch (el.type) {
-    case "rectangle":
-    case "image":
-    case "stickynote": {
-      const rx = el.type === "stickynote" ? Math.min(16, Math.min(w, h) * 0.04) : cornerRadius(el);
-      const fill = el.type === "image" ? "#f0f0f0" : resolveColors(el, theme).fill;
+    case "rectangle": {
+      const rx = cornerRadius(el);
+      const fill = resolveColors(el, theme).fill;
       return rotated(el, `<rect x="${r2(x)}" y="${r2(y)}" width="${r2(w)}" height="${r2(h)}" rx="${r2(rx)}"${paint(el, theme).replace(/fill="[^"]*"/, `fill="${fill}"`)}/>`);
     }
     case "ellipse":
@@ -113,6 +205,14 @@ function renderElement(el, theme) {
         ? `${el.startArrowhead ? arrowhead(pts, false, el, stroke) : ""}${el.endArrowhead === null ? "" : arrowhead(pts, true, el, stroke)}`
         : "";
       return rotated(el, `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${r2(sw)}"${dash} stroke-linecap="round" stroke-linejoin="round" opacity="${r2(num(el.opacity, 100) / 100)}"/>${head}`);
+    }
+    case "image": {
+      return rotated(el, `<g transform="translate(${r2(x)} ${r2(y)})" opacity="${opacity}"><rect x="0" y="0" width="${r2(w)}" height="${r2(h)}" rx="0" fill="#f0f0f0"/></g>`);
+    }
+    case "stickynote": {
+      const rx = Math.min(16, Math.min(w, h) * 0.04);
+      const { fill } = resolveColors(el, theme);
+      return rotated(el, `<g transform="translate(${r2(x)} ${r2(y)})" opacity="${opacity}"><rect x="0" y="0" width="${r2(w)}" height="${r2(h)}" rx="${r2(rx)}" fill="${fill}"/></g>`);
     }
     case "freedraw": {
       const pts = absPoints(el);
