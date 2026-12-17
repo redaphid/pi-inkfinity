@@ -99,3 +99,30 @@ test("fonts can be overridden", () => {
   assert.match(svg, /font-family="Fira Code"/);
   setFonts(); // reset
 });
+
+const DARK = { tokens: { color: { canvas: { $value: "#0e1630" } } } };
+
+test("a dark theme re-inks a non-literal stroke", () => {
+  const svg = renderToSvg(scene([rect({ strokeColor: "#1e1e1e" })]), { theme: DARK });
+  assert.match(svg, /stroke="#d3d3d3"/);
+});
+
+test("literalColor keeps the stored stroke under a dark theme", () => {
+  const svg = renderToSvg(scene([rect({ strokeColor: "#1e1e1e", customData: { literalColor: true } })]), { theme: DARK });
+  assert.match(svg, /stroke="#1e1e1e"/);
+});
+
+test("the theme canvas is the background", () => {
+  const svg = renderToSvg(scene([rect()]), { theme: DARK });
+  assert.match(svg, /fill="#0e1630"/);
+});
+
+test("an explicit background beats the theme canvas", () => {
+  const svg = renderToSvg(scene([rect()]), { theme: DARK, background: "#ffffff" });
+  assert.match(svg, /fill="#ffffff"/);
+});
+
+test("the focused frame's own dashed outline is not drawn", () => {
+  const svg = renderToSvg(scene([{ ...rect(), id: "f1", type: "frame", name: "F" }]), { frame: "f1" });
+  assert.ok(!svg.includes("stroke-dasharray"), "frame outline belongs to chrome, not the renderer");
+});

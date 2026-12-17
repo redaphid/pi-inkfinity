@@ -41,6 +41,7 @@ function withChrome(inner, frameEl, vp, bg) {
     `<rect width="${vp.outWidth}" height="${HEADER}" fill="${bg}"/>`,
     `<text x="8" y="21" font-family="sans-serif" font-size="14" fill="#8e8a83">${esc(frameEl.name)}</text>`,
     `<rect y="${HEADER - BORDER}" width="${vp.outWidth}" height="${BORDER}" fill="${BORDER_COLOR}"/>`,
+    `<rect x="0.5" y="${HEADER + 0.5}" width="${vp.outWidth - 1}" height="${vp.contentH - 1}" fill="none" stroke="${BORDER_COLOR}" stroke-width="1"/>`,
     nested,
     `</svg>`,
   ].join("\n");
@@ -53,7 +54,9 @@ function renderFrame(scene, frameEl, opts, theme) {
     viewport: { x: vp.x, y: vp.y, width: vp.width, height: vp.height, scale: vp.scale },
     theme: opts.theme ? theme : undefined,
   });
-  const bg = scene.appState?.viewBackgroundColor || "#efe3c8";
+  const tokens = theme?.tokens ?? theme ?? {};
+  const appStateBg = scene.appState?.viewBackgroundColor || "#efe3c8";
+  const bg = (opts.theme && tokens?.color?.canvas?.$value) || appStateBg;
   const svg = withChrome(content, frameEl, vp, bg);
   const tmp = path.join(os.tmpdir(), `parity-${frameEl.id}.svg`);
   fs.writeFileSync(tmp, svg);
