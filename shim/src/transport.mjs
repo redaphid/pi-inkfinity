@@ -25,15 +25,25 @@ function parseSSE(text) {
   return out;
 }
 
+// The same server can be stored under more than one key (a rename leaves the old entry behind), and
+// pi refreshes by rewriting one entry's access_token. Take the entry whose token lives longest,
+// never the first match — the stale twin is what 401s a long-lived shim.
+function tokenEntry(url) {
+  const file = `${process.env.HOME}/.pi/agent/mcp-auth.json`;
+  const store = JSON.parse(fs.readFileSync(file, "utf8"));
+  let best = null;
+  for (const entry of Object.values(store)) {
+    if (entry?.serverUrl !== url || !entry?.tokens?.access_token) continue;
+    const at = Number(entry.tokensExpireAt ?? 0);
+    if (!best || at >= best.at) best = { token: entry.tokens.access_token, at };
+  }
+  return best;
+}
+
 function readToken(url) {
   if (process.env.PI_INKFINITY_TOKEN) return process.env.PI_INKFINITY_TOKEN;
-  const file = `${process.env.HOME}/.pi/agent/mcp-auth.json`;
-  try {
-    const store = JSON.parse(fs.readFileSync(file, "utf8"));
-    for (const entry of Object.values(store)) {
-      if (entry?.serverUrl === url && entry?.tokens?.access_token) return entry.tokens.access_token;
-    }
-  } catch { /* fall through */ }
+  const best = tokenEntry(url);
+  if (best) return best.token;
   throw new Error(`no stored MCP credential for ${url}; run /mcp login draw in pi, or set PI_INKFINITY_TOKEN`);
 }
 
@@ -76,7 +86,18 @@ export class InkfinityTransport {
     };
   }
 
+  // Pull pi's newest stored token before each request. Access tokens live ~15 min; pi rewrites the
+  // file on refresh, so re-reading keeps a long-lived shim from dying on the first rotation.
+  #pickToken() {
+    if (process.env.PI_INKFINITY_TOKEN) return;
+    try {
+      const best = tokenEntry(this.url);
+      if (best && best.token !== this.token) this.token = best.token;
+    } catch { /* keep the current token */ }
+  }
+
   async post(body, extraHeaders = {}, { init = false, retried = false } = {}) {
+    this.#pickToken();
     const res = await fetch(this.url, {
       method: "POST", headers: this.headers(extraHeaders), body: JSON.stringify(body),
       signal: AbortSignal.timeout(this.timeoutMs),
