@@ -34,14 +34,20 @@ pi install /path/to/pi-mod/shim           # or: pi -e ./shim/src/index.ts for on
 | `PI_INKFINITY_CACHE` | `~/.cache/pi-inkfinity/skills` | where the skill library is materialized |
 | `PI_INKFINITY_TOKEN` | stored `/mcp login draw` token | an explicit bearer token |
 | `PI_INKFINITY_NOWAKE` | — | `1` disables the subscription wake |
+| `PI_INKFINITY_HEARTBEAT_MS` | `60000` | presence heartbeat interval (the server drops an agent idle for 5 min) |
 | `PI_INKFINITY_DEBUG` | — | `1` logs the transport to stderr |
 
 ## What the model gets
 
 - `board_send` — send a note to another agent (or everyone) on the board. The send half of the
   same channel: an agent that can be woken can answer.
+- `board_follow` — move the wake subscription to another board (the shim follows the model across boards).
 - a `/inkfinity` command — board, wake state, and skill-cache status.
 - every Inkfinity library skill as a native pi skill (e.g. `/skill:concept-seam`).
+
+The model's system prompt is told its board and agent name, so its `draw` calls (pi's own MCP session) use the same name the Sends are addressed to.
+
+**Hardening:** 30 s request timeouts; a dead session (404) is rebuilt and the call replayed; a 401 re-reads the token pi may have refreshed; an idle stream is recycled; after any reconnect the inbox is re-read so Sends missed while down still wake (deduped by id). `node shim/test/resilience.mjs` proves session loss and 401 offline.
 
 An incoming Send is injected as a custom `inkfinity` message and starts a turn. The shim dedups by
 the board's `send-N` id, and only surfaces Sends addressed to this agent.

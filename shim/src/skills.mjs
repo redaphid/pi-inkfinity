@@ -13,6 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import crypto from "node:crypto";
+import { parseSkillsList } from "./protocol.mjs";
 
 const DEFAULT_DIR = path.join(os.homedir(), ".cache", "pi-inkfinity", "skills");
 const SKILL_SUFFIX = "/SKILL.md";
@@ -52,7 +53,8 @@ export class InkfinitySkills {
   async enumerate() {
     try {
       const res = await this.transport.rpc("skills/list", {});
-      if (res?.skills?.length) return res.skills.map((s) => ({ root: s.uri.replace(/\/SKILL\.md$/, ""), name: s.frontmatter?.name, resources: s.resources ?? [] }));
+      const skills = parseSkillsList(res);
+      if (skills.length) return skills;
     } catch (e) { this.log("skills/list unavailable:", e.message); }
     return this.#enumerateResources();
   }
