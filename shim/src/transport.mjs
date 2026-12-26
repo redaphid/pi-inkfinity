@@ -1,4 +1,4 @@
-// Inkfinity transport, the board's push that pi's built-in MCP client drops.
+// Draw transport, the board's push that pi's built-in MCP client drops.
 //
 // The spec is MCP 2026-07-28 (the v2 line). A v2 client sends no `initialize` and no
 // `Mcp-Session-Id`. Its revision, `clientInfo` and capabilities ride in every request's `_meta`,
@@ -63,7 +63,7 @@ function readToken(url) {
   throw new Error(`no stored MCP credential for ${url}; run /mcp login draw in pi, or set PI_INKFINITY_TOKEN`);
 }
 
-export class InkfinityTransport {
+export class DrawTransport {
   /** @param {{url?:string, board?:string, agent?:string, name?:string, avatar?:object, token?:string, instance?:string, log?:(...a:any[])=>void}} opts */
   constructor(opts = {}) {
     this.url = opts.url || process.env.PI_INKFINITY_URL || DEFAULT_URL;
@@ -75,7 +75,7 @@ export class InkfinityTransport {
     this.clientName = opts.clientName || `pi-inkfinity-shim/${this.agent}`;
     this.opened = null;
     this.avatar = opts.avatar || { paths: [{ d: "M4 12 H20 M12 4 V20", stroke: "#8a6d1f", width: 2 }] };
-    this.log = opts.log || ((...a) => console.log("[inkfinity]", ...a));
+    this.log = opts.log || ((...a) => console.log("[draw]", ...a));
     this.token = opts.token || null;
     this.inbox = this.#inboxFor(this.board);
     this.connected = false;
@@ -133,7 +133,7 @@ export class InkfinityTransport {
         try { fresh = readToken(this.url); } catch { /* fall through */ }
         if (fresh && fresh !== this.token) { this.token = fresh; return this.post(message, extraHeaders, { retried: true, signal }); }
       }
-      throw new Error("Inkfinity rejected the token; run /mcp login draw");
+      throw new Error("Draw rejected the token; run /mcp login draw");
     }
     return res;
   }
@@ -205,7 +205,7 @@ export class InkfinityTransport {
       throw e;
     }
     this.#restart();
-    this.dispatch({ method: "inkfinity/resync", params: {} });
+    this.dispatch({ method: "draw/resync", params: {} });
   }
 
   /** On v2 the listen stream IS the subscription, so (re)start it for the current inbox. */
@@ -277,7 +277,7 @@ export class InkfinityTransport {
         }
         tries = 0;
         // Anything sent while the stream was down is only in the inbox, so have the owner re-read it.
-        this.dispatch({ method: "inkfinity/resync", params: {} });
+        this.dispatch({ method: "draw/resync", params: {} });
         const rd = res.body.getReader(), dec = new TextDecoder();
         let buf = "", idle;
         for (;;) {

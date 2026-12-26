@@ -1,4 +1,4 @@
-// Live test: the shim's skills adapter pulls Inkfinity's library over MCP into a local cache.
+// Live test: the shim's skills adapter pulls Draw's library over MCP into a local cache.
 //
 //   node shim/test/skills-sync.mjs [all|library|<names>]
 //
@@ -6,16 +6,16 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { InkfinityTransport } from "../src/transport.mjs";
-import { InkfinitySkills } from "../src/skills.mjs";
+import { DrawTransport } from "../src/transport.mjs";
+import { DrawSkills } from "../src/skills.mjs";
 
 const filter = process.argv[2] || "library";
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "shim-skills-"));
 const fail = (why) => { console.error("SKILLS-SYNC FAIL:", why); process.exit(1); };
 
-const t = new InkfinityTransport({ agent: "shim-sync-test", name: "shim-sync-test", log: () => {} });
+const t = new DrawTransport({ agent: "shim-sync-test", name: "shim-sync-test", log: () => {} });
 await t.connect({ announce: false });
-const skills = new InkfinitySkills({ transport: t, dir, filter, log: console.error });
+const skills = new DrawSkills({ transport: t, dir, filter, log: console.error });
 
 const t0 = Date.now();
 const first = await skills.sync();

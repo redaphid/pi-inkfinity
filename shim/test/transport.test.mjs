@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { InkfinityTransport } from "../src/transport.mjs";
+import { DrawTransport } from "../src/transport.mjs";
 
 const URL = "https://draw.test/mcp";
 const BOARD = "board-name-rusty-conquistador";
@@ -80,7 +80,7 @@ afterEach(() => {
 });
 
 const transportOf = (opts = {}) =>
-  new InkfinityTransport({ url: URL, board: BOARD, agent: "pi-test", token: "test-token", log: () => {}, ...opts });
+  new DrawTransport({ url: URL, board: BOARD, agent: "pi-test", token: "test-token", log: () => {}, ...opts });
 const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
 const methods = () => calls.map((call) => call.body?.method);
 
@@ -172,7 +172,7 @@ test("a listen refusal is not a healthy stream", async () => {
       : defaultHandler({ body });
   const transport = transportOf();
   let resyncs = 0;
-  transport.on("inkfinity/resync", () => resyncs++);
+  transport.on("draw/resync", () => resyncs++);
   transport.listen();
   await new Promise((r) => setTimeout(r, 50));
   assert.equal(resyncs, 0, "a refusal must not count as an opened subscription");

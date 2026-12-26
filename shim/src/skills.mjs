@@ -1,6 +1,6 @@
-// Inkfinity skills → native pi skills, over MCP (no git clone).
+// Draw skills → native pi skills, over MCP (no git clone).
 //
-// Inkfinity advertises the SEP-2640 skills extension
+// Draw advertises the SEP-2640 skills extension
 // (`extensions: {"io.modelcontextprotocol/skills": {}}`) and answers `skills/list`
 // with each skill's frontmatter plus every file it ships (SKILL.md, widgets/, templates/,
 // references/, scripts/). pi has no SEP-2640 support and cannot enumerate them itself, so
@@ -38,13 +38,13 @@ async function pool(items, limit, fn) {
   return out;
 }
 
-export class InkfinitySkills {
-  /** @param {{transport:import("./transport.mjs").InkfinityTransport, dir?:string, filter?:string, log?:(...a:any[])=>void}} opts */
+export class DrawSkills {
+  /** @param {{transport:import("./transport.mjs").DrawTransport, dir?:string, filter?:string, log?:(...a:any[])=>void}} opts */
   constructor(opts) {
     this.transport = opts.transport;
     this.dir = opts.dir || process.env.PI_INKFINITY_CACHE || DEFAULT_DIR;
     this.filter = (opts.filter ?? process.env.PI_INKFINITY_SKILLS ?? "all").trim();
-    this.log = opts.log || ((...a) => console.log("[inkfinity-skills]", ...a));
+    this.log = opts.log || ((...a) => console.log("[draw-skills]", ...a));
   }
 
   enabled() { return this.filter !== "off"; }

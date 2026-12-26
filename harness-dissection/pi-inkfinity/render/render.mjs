@@ -45,7 +45,7 @@ function cornerRadius(el) {
 // Excalidraw fontFamily -> a family slot. usvg (resvg) matches only the first family in a stack
 // and drops the text when it is missing, so a stripped renderer resolves one family per slot.
 // 1 Virgil, 2 Helvetica, 3 Cascadia, 5 Excalifont, 6 Nunito, 7 Comic Shanns, 8 Liberation Sans,
-// 9 Lilita One, 11 Shantell Sans (Inkfinity). Override with opts.fonts.
+// 9 Lilita One, 11 Shantell Sans (Draw). Override with opts.fonts.
 const FAMILY = { 1: "hand", 2: "sans", 3: "mono", 5: "excalifont", 6: "sans", 7: "comic", 8: "sans", 9: "display", 11: "hand" };
 const GENERIC = { hand: "sans-serif", sans: "sans-serif", mono: "monospace", excalifont: "sans-serif", comic: "sans-serif", display: "sans-serif" };
 let FONTS = { ...GENERIC };

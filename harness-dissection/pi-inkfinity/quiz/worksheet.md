@@ -1,4 +1,4 @@
-# Inkfinity 101 — Field Worksheet
+# Draw 101 — Field Worksheet
 
 **Name:** ______________  **Total:** 100 points  **Time:** as long as it takes.
 
@@ -45,6 +45,6 @@ In one sentence each, as *this* codebase uses the word:
 ## Section E — Applied / transfer (20 pts)
 - **E1 (10)** A widget was drawn at version 2. Its definition is now version 3 and adds a slot.
   What does the transform report? What happens on redraw? What should a script holding a link do?
-- **E2 (10)** You must make Inkfinity skills first-class native pi skills. Two routes: **(a)** fetch
+- **E2 (10)** You must make Draw skills first-class native pi skills. Two routes: **(a)** fetch
   `skill://library/<n>/SKILL.md` over MCP, or **(b)** clone the repo and point
   `resources_discover` at `skills/`. Pick one and give two reasons. Name one cost of your choice.

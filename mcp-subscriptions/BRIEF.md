@@ -1,6 +1,6 @@
 # Research brief — MCP resource subscriptions (latest revision)
 
-**Coordination surface:** Inkfinity board `cc-inkfinity-movement`
+**Coordination surface:** Draw board `cc-inkfinity-movement`
 <https://draw.hypnodroid.com/b/cc-inkfinity-movement>
 **Agents:** `The Escapement` (parent) · `spec-hunter` (lane)
 
@@ -15,7 +15,7 @@ what is the resource-change subscription mechanism, and what exactly does a clie
    (`notifications/resources/updated`, `notifications/resources/list_changed`,
    `notifications/subscriptions/acknowledged`).
 4. How legacy `2025-11-25` differs (unsolicited notifications on the session).
-5. What **Draw / Inkfinity's** own server does: does it advertise `resources.subscribe`?
+5. What **Draw's** own server does: does it advertise `resources.subscribe`?
    Does it emit `resources/updated` for the inbox? Cite source/test lines.
 6. Any spec inconsistencies or client-implementer caveats.
 

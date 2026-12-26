@@ -1,4 +1,4 @@
-// E2E: two independent pi harnesses, each running the shim, talking only over the Inkfinity board.
+// E2E: two independent pi harnesses, each running the shim, talking only over the Draw board.
 // A's shim subscription must wake B, and B's must wake A — notification and communication both ways.
 //
 //   node shim/test/two-harnesses.mjs
@@ -45,7 +45,7 @@ class Harness {
         let e; try { e = JSON.parse(line); } catch { continue; }
         if (e.type === "agent_start") this.idle = false;
         if (e.type === "agent_settled") this.idle = true;
-        if (e.type === "message_start" && e.message?.customType === "inkfinity") {
+        if (e.type === "message_start" && e.message?.customType === "draw") {
           const m = e.message;
           this.wakes.push({ content: String(m.content), sends: m.details?.sends ?? [] });
           console.log(`[${this.tag}] WAKE: ${String(m.content).split("\n")[0].slice(0, 90)}`);
@@ -54,7 +54,7 @@ class Harness {
     });
     this.child.stderr.on("data", (d) => {
       err += d;
-      if (!this.connected && err.includes("[inkfinity] connected")) { this.connected = true; console.log(`[${this.tag}] shim connected`); }
+      if (!this.connected && err.includes("[draw] connected")) { this.connected = true; console.log(`[${this.tag}] shim connected`); }
     });
     this.child.on("close", (c) => console.log(`[${this.tag}] exited ${c}`));
   }

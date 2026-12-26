@@ -26,7 +26,7 @@ export async function openInboxSubscription(state: ShimState, ctx: ExtensionCont
   });
   t.on("notifications/resources/list_changed", () => { state.dirty = true; });
   // After any reconnect, Sends that landed while the stream was down sit only in the inbox.
-  t.on("inkfinity/resync", async () => {
+  t.on("draw/resync", async () => {
     try { surfaceSends(state, await t.readInbox()); }
     catch (e) { log(state, "resync read failed:", (e as Error).message); }
   });

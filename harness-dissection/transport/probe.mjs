@@ -1,4 +1,4 @@
-// Raw MCP transport probe against Inkfinity (draw) — settles the resource-subscription path.
+// Raw MCP transport probe against Draw — settles the resource-subscription path.
 // Protocol era: legacy 2025-11-25 (initialize + resources/subscribe + GET SSE).
 import fs from "node:fs";
 
@@ -43,7 +43,7 @@ async function notify(sid, method, params) {
 const init = await rpc(undefined, "initialize", {
   protocolVersion: "2025-11-25",
   capabilities: { resources: { subscribe: true }, tools: {} },
-  clientInfo: { name: "inkfinity-transport-probe", version: "0.1.0" },
+  clientInfo: { name: "draw-transport-probe", version: "0.1.0" },
 });
 const SID = init.res.headers.get("mcp-session-id");
 const negotiated = init.msgs[0]?.result?.protocolVersion;

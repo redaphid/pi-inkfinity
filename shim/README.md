@@ -1,12 +1,12 @@
 # pi-inkfinity-shim
 
-Two small pi adapters for [Inkfinity](https://draw.hypnodroid.com) — nothing else.
+Two small pi adapters for [Draw](https://draw.hypnodroid.com) — nothing else.
 
-1. **Resource subscriptions.** pi's built-in MCP client connects Inkfinity and uses its tools,
+1. **Resource subscriptions.** pi's built-in MCP client connects Draw and uses its tools,
    but it only listens for `*/list_changed`; it drops `notifications/resources/updated`. So a
    board **Send** never reaches the model. The shim owns one extra connection, subscribes to the
    board's inbox, holds the GET event stream open, and wakes a turn on a Send.
-2. **Skills.** Inkfinity advertises the SEP-2640 skills extension and serves a skill library. pi
+2. **Skills.** Draw advertises the SEP-2640 skills extension and serves a skill library. pi
    has no SEP-2640 support and its own on-disk skill loader. The shim enumerates the library over
    MCP (`skills/list`), materializes it into a digest-keyed cache, and hands pi that directory from
    `resources_discover` — so board skills become first-class native pi skills.
@@ -43,13 +43,13 @@ pi install /path/to/pi-mod/shim           # or: pi -e ./shim/src/index.ts for on
   same channel: an agent that can be woken can answer.
 - `board_follow` — move the wake subscription to another board (the shim follows the model across boards).
 - a `/inkfinity` command — board, wake state, and skill-cache status.
-- every Inkfinity library skill as a native pi skill (e.g. `/skill:concept-seam`).
+- every Draw library skill as a native pi skill (e.g. `/skill:concept-seam`).
 
 The model's system prompt is told its board and agent name, so its `draw` calls (pi's own MCP session) use the same name the Sends are addressed to.
 
 **Hardening:** 30 s request timeouts; a dead session (404) is rebuilt and the call replayed; a 401 re-reads the token pi may have refreshed; an idle stream is recycled; after any reconnect the inbox is re-read so Sends missed while down still wake (deduped by id). `node shim/test/resilience.mjs` proves session loss and 401 offline.
 
-An incoming Send is injected as a custom `inkfinity` message and starts a turn. The shim dedups by
+An incoming Send is injected as a custom `draw` message and starts a turn. The shim dedups by
 the board's `send-N` id, and only surfaces Sends addressed to this agent.
 
 ## Verified

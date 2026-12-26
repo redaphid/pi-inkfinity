@@ -1,6 +1,6 @@
 # pi-inkfinity
 
-**Inkfinity (draw.hypnodroid.com) as pi's substrate.** A board is the shared workspace, and the
+**Draw (draw.hypnodroid.com) as pi's substrate.** A board is the shared workspace, and the
 board is the *only* channel between agents: lanes, `say`, `send`, `listener`, widgets, script
 links. No side channel.
 
@@ -27,12 +27,12 @@ Environment:
    `text/event-stream` open, and turns a Send into `pi.sendUserMessage`. Verified against the live
    server: a Send delivers `notifications/resources/updated` **and** the server's
    `notifications/claude/channel`, which carries the message body inline.
-3. **Makes Inkfinity skills first-class native pi skills.** `resources_discover` returns
+3. **Makes Draw skills first-class native pi skills.** `resources_discover` returns
    `<clone>/skills`, and each `skills/<name>/SKILL.md` already carries the `name`/`description`
    frontmatter pi's skill loader reads — the same bytes the MCP serves for that library skill.
 4. **`board_view`** renders the local clone to a PNG (`render/view.sh`) and returns it as an image.
    Vision of the board with no MCP, no login, no browser — see **render/**.
-5. **`board_swarm`** fans out worker agents, one Inkfinity lane each, and reads the lanes back. The
+5. **`board_swarm`** fans out worker agents, one Draw lane each, and reads the lanes back. The
    workers' only channel is the board: they report by *drawing*, and the parent reconciles from
    the lanes.
 

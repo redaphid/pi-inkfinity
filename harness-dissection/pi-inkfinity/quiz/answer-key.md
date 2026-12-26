@@ -30,7 +30,7 @@ who runs the commands and reasons from real output scores higher than one who pa
   its theme token; else **literalColor** keeps the stored colour; else the stored colour is **re-inked**
   when the canvas is dark.
 - **C4 (5)** `invert(93%) hue-rotate(180deg)`; `#1e1e1e` → **`#d3d3d3`** (a grey stays grey).
-- **C5 (5)** stored colours are canvas-relative: Inkfinity re-inks them per theme, with roles and
+- **C5 (5)** stored colours are canvas-relative: Draw re-inks them per theme, with roles and
   `literalColor` as overrides. Without the resolve step an offline render shows the wrong colours on a
   dark board (which is why the side-by-side would not match).
 

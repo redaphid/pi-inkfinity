@@ -1,4 +1,4 @@
-// Offline tests for shim/src/protocol.mjs: every fixture is copied from the Inkfinity server's own
+// Offline tests for shim/src/protocol.mjs: every fixture is copied from the Draw server's own
 // source or tests, cited by file:line, so a server change that drifts is caught here first.
 //
 //   node --test shim/test/protocol.test.mjs
