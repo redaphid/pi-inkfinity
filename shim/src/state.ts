@@ -52,13 +52,17 @@ export function link(state: ShimState): string {
   return `${new globalThis.URL(state.config.url).origin}/b/${state.board}`;
 }
 
-/** pi's own refresh, remembered while it runs so a shutdown can wait for it. */
+/**
+ * pi's own refresh, remembered while it runs so a shutdown can wait for it. An ended session gets no token: its calls
+ * must stop there, since a retried inbox read would take a Send that the next session is owed.
+ */
 function refresher(state: ShimState): (stale: string) => Promise<string | null> {
   const refresh = piRefresher({ url: state.config.url, packageDir: getPackageDir(), log: (...a: unknown[]) => log(state, ...a) });
   return (stale) => {
+    if (state.closed) return Promise.resolve(null);
     const running = refresh(stale);
     state.refreshing = Promise.all([state.refreshing, running]);
-    return running;
+    return running.then((token) => (state.closed ? null : token));
   };
 }
 

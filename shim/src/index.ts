@@ -27,10 +27,10 @@ import { registerBoardTools, registerInkfinityCommand } from "./tools";
 export default function (pi: ExtensionAPI) {
   const state = createState(pi, loadConfig());
 
-  pi.on("agent_start", () => { state.busy = true; });
+  // A turn may read the inbox with its own tools, so the next Send that can't be read here wakes again.
+  pi.on("agent_start", () => { state.busy = true; state.unread = false; });
   pi.on("agent_settled", () => {
     state.busy = false;
-    // The turn may have read the inbox with its own tools, so the next Send that can't be read here wakes again.
     state.unread = false;
     if (!state.dirty) return;
     state.dirty = false;

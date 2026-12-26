@@ -122,8 +122,14 @@ check("wakes the next session on a Send the last one could not read", await pi.h
 
 slowRefresh = 1000;
 good = "expired-again";
-send("lights out");
+send("change of guard");
 await until(() => refreshes === 2);
+pi.say({ id: "g", type: "new_session" });
+check("wakes the next session on a Send that came during a refresh", await pi.heard("change of guard"));
+
+good = "expired-once-more";
+send("lights out");
+await until(() => refreshes === 3);
 pi.child.kill("SIGTERM");
 await until(() => pi.child.exitCode !== null || pi.child.signalCode !== null);
 slowRefresh = 0;
