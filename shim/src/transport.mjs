@@ -6,7 +6,7 @@
 // down, with a `: keepalive` comment every 15 s so an idle stream stays open. We speak that
 // directly, so the shim is a first-class v2 client, the same revision Inkfinity's own core speaks, never
 // the deprecated 2025-11-25 handshake (`initialize` plus `resources/subscribe` on a GET SSE stream).
-import fs from "node:fs";
+import { storedSignIn } from "./auth.mjs";
 import { parseInbox, openArguments } from "./protocol.mjs";
 
 const DEFAULT_URL = "https://draw.hypnodroid.com/mcp";
@@ -41,30 +41,15 @@ function parseSSE(text) {
   return out;
 }
 
-// The same server can be stored under more than one key (a rename leaves the old entry behind), and
-// pi refreshes by rewriting one entry's access_token. Take the entry whose token lives longest,
-// never the first match. The stale twin is what 401s a long-lived shim.
-function tokenEntry(url) {
-  const file = `${process.env.HOME}/.pi/agent/mcp-auth.json`;
-  const store = JSON.parse(fs.readFileSync(file, "utf8"));
-  let best = null;
-  for (const entry of Object.values(store)) {
-    if (entry?.serverUrl !== url || !entry?.tokens?.access_token) continue;
-    const at = Number(entry.tokensExpireAt ?? 0);
-    if (!best || at >= best.at) best = { token: entry.tokens.access_token, at };
-  }
-  return best;
-}
-
 function readToken(url) {
   if (process.env.PI_INKFINITY_TOKEN) return process.env.PI_INKFINITY_TOKEN;
-  const best = tokenEntry(url);
+  const best = storedSignIn(url);
   if (best) return best.token;
   throw new Error(`no stored MCP credential for ${url}; run /mcp login inkfinity in pi, or set PI_INKFINITY_TOKEN`);
 }
 
 export class InkfinityTransport {
-  /** @param {{url?:string, board?:string, agent?:string, name?:string, avatar?:object, token?:string, instance?:string, log?:(...a:any[])=>void}} opts */
+  /** @param {{url?:string, board?:string, agent?:string, name?:string, avatar?:object, token?:string, instance?:string, refresh?:(stale:string)=>Promise<string|null>, log?:(...a:any[])=>void}} opts */
   constructor(opts = {}) {
     this.url = opts.url || process.env.PI_INKFINITY_URL || DEFAULT_URL;
     this.board = opts.board || process.env.PI_INKFINITY_BOARD || DEFAULT_BOARD;
@@ -77,6 +62,8 @@ export class InkfinityTransport {
     this.avatar = opts.avatar || { paths: [{ d: "M4 12 H20 M12 4 V20", stroke: "#8a6d1f", width: 2 }] };
     this.log = opts.log || ((...a) => console.log("[inkfinity]", ...a));
     this.token = opts.token || null;
+    // Trades a dead token for a live one, when nothing else keeps pi's sign-in fresh (auth.mjs).
+    this.refresh = opts.refresh || (async () => null);
     this.inbox = this.#inboxFor(this.board);
     this.connected = false;
     this.timeoutMs = opts.timeoutMs ?? 30000;
@@ -112,7 +99,7 @@ export class InkfinityTransport {
   #pickToken() {
     if (process.env.PI_INKFINITY_TOKEN) return;
     try {
-      const best = tokenEntry(this.url);
+      const best = storedSignIn(this.url);
       if (best && best.token !== this.token) this.token = best.token;
     } catch { /* keep the current token */ }
   }
@@ -122,7 +109,9 @@ export class InkfinityTransport {
    * failure). Picks up pi's newest token, and on a 401 refreshes once and retries with the same signal.
    */
   async post(message, extraHeaders = {}, { retried = false, signal } = {}) {
-    this.#pickToken();
+    if (!retried) this.#pickToken();
+    // Another call may move this.token on while this one is out, so a 401 is judged by the token it carried.
+    const used = this.token;
     const res = await fetch(this.url, {
       method: "POST", headers: this.headers(extraHeaders), body: JSON.stringify(message),
       signal: signal ?? AbortSignal.timeout(this.timeoutMs),
@@ -131,7 +120,9 @@ export class InkfinityTransport {
       if (!retried && !process.env.PI_INKFINITY_TOKEN) {
         let fresh = null;
         try { fresh = readToken(this.url); } catch { /* fall through */ }
-        if (fresh && fresh !== this.token) { this.token = fresh; return this.post(message, extraHeaders, { retried: true, signal }); }
+        // pi refreshed nothing since: an idle pi never does, so refresh here.
+        if (!fresh || fresh === used) fresh = await this.refresh(used);
+        if (fresh && fresh !== used) { this.token = fresh; return this.post(message, extraHeaders, { retried: true, signal }); }
       }
       throw new Error("Inkfinity rejected the token; run /mcp login inkfinity");
     }

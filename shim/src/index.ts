@@ -20,34 +20,40 @@ import { loadConfig } from "./config";
 import { createState, log } from "./state";
 import { resolveIdentity } from "./identity";
 import { openInboxSubscription } from "./subscriptions";
+import { keepConnecting } from "./wake.mjs";
 import { registerSkillsDiscovery } from "./skills-discovery";
 import { registerBoardTools, registerInkfinityCommand } from "./tools";
 
 export default function (pi: ExtensionAPI) {
   const state = createState(pi, loadConfig());
 
-  pi.on("agent_start", () => { state.busy = true; });
+  // A turn may read the inbox with its own tools, so the next Send that can't be read here wakes again.
+  pi.on("agent_start", () => { state.busy = true; state.unread = false; });
   pi.on("agent_settled", () => {
     state.busy = false;
+    state.unread = false;
     if (!state.dirty) return;
     state.dirty = false;
     state.ctx?.ui.notify("Inkfinity skills changed upstream — run /reload to pick them up.", "info");
   });
 
-  pi.on("session_start", async (event, ctx: ExtensionContext) => {
+  pi.on("session_start", async (_event, ctx: ExtensionContext) => {
     state.ctx = ctx;
     // Identity needs the session name, which pi's action methods only expose after load — see
     // identity.ts. Resolve it here, on the first session_start, and never at module scope.
     try { resolveIdentity(pi, state); } catch (e) { log(state, "identity:", (e as Error).message); }
-    if (event.reason !== "startup" && event.reason !== "reload") return;
+    // Every reason connects: /new, /resume and /fork shut the old session's extension down and start a new one.
     if (state.config.nowake) { ctx.ui.setStatus("inkfinity", `board: ${state.board} (wake off)`); return; }
     ctx.ui.setStatus("inkfinity", `board: ${state.board}`);
-    try {
-      await openInboxSubscription(state, ctx);
-    } catch (e) {
-      ctx.ui.notify(`Inkfinity: ${(e as Error).message}`, "warn");
-      state.ctx?.ui.setStatus("inkfinity", `board: ${state.board} (offline)`);
-    }
+    // Not awaited: pi waits for this handler, and a board that is down must not hold the session up.
+    void keepConnecting(() => openInboxSubscription(state), {
+      stopped: () => state.closed,
+      failed: (e: Error, tries: number) => {
+        log(state, "connect failed:", e.message);
+        if (tries === 0) state.ctx?.ui.notify(`Inkfinity: ${e.message} (trying again)`, "warning");
+        state.ctx?.ui.setStatus("inkfinity", `board: ${state.board} (offline)`);
+      },
+    }).then(() => state.ctx?.ui.setStatus("inkfinity", `board: ${state.board}`));
   });
 
   // Tell the model who it is on the board. The shim's session and pi's own `inkfinity` MCP session are
@@ -60,11 +66,14 @@ export default function (pi: ExtensionAPI) {
     };
   });
 
-  pi.on("session_shutdown", () => {
+  pi.on("session_shutdown", async () => {
+    state.closed = true;
     state.transport?.close();
     state.transport = undefined;
     state.connecting = undefined;
     state.ctx = undefined;
+    // pi waits for this. A refresh cut off after the server rotated the token would lose the person's sign-in.
+    await state.refreshing;
   });
 
   registerSkillsDiscovery(pi, state);
