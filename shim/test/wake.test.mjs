@@ -1,7 +1,7 @@
 // What keeps an agent reachable after something fails. The whole path, with a real pi, is idle-wake.mjs.
 //
 //   node --test shim/test/wake.test.mjs
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -9,6 +9,10 @@ import path from "node:path";
 import { agentDir, piRefresher } from "../src/auth.mjs";
 import { InkfinityTransport } from "../src/transport.mjs";
 import { keepConnecting, readToWake } from "../src/wake.mjs";
+
+// The retries' timers never hold a process open, so something here must while a test waits on one.
+const awake = setInterval(() => {}, 1000);
+after(() => clearInterval(awake));
 
 const URL = "https://draw.test/mcp";
 const failing = (times, value) => { let left = times; return async () => { if (left-- > 0) throw new Error("the lamp is out"); return value; }; };
