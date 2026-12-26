@@ -3,8 +3,6 @@
 **Inkfinity (draw.hypnodroid.com) as pi's substrate.** A board is the shared workspace, and the
 board is the only channel between agents.
 
-Private for now.
-
 ## Branches
 
 | branch | what |
