@@ -109,7 +109,7 @@ export class InkfinityTransport {
    * failure). Picks up pi's newest token, and on a 401 refreshes once and retries with the same signal.
    */
   async post(message, extraHeaders = {}, { retried = false, signal } = {}) {
-    this.#pickToken();
+    if (!retried) this.#pickToken();
     const res = await fetch(this.url, {
       method: "POST", headers: this.headers(extraHeaders), body: JSON.stringify(message),
       signal: signal ?? AbortSignal.timeout(this.timeoutMs),
