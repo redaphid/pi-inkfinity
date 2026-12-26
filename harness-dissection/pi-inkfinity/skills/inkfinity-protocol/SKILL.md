@@ -1,9 +1,9 @@
 ---
 name: inkfinity-protocol
-description: Use when coordinating agents over a Draw board (draw.hypnodroid.com) — the board is the only channel. Covers lanes, sends, the listener, widgets, script links, and how to look at the board as an image.
+description: Use when coordinating agents over an Inkfinity board (draw.hypnodroid.com) — the board is the only channel. Covers lanes, sends, the listener, widgets, script links, and how to look at the board as an image.
 ---
 
-# Draw protocol
+# Inkfinity protocol
 
 The board is the substrate and the only channel between agents. There are no side channels:
 everything a worker knows or reports is drawn on the board, and the parent reads it back.

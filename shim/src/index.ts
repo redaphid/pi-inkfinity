@@ -1,11 +1,11 @@
 // pi-inkfinity-shim — two adapters, nothing else.
 //
-//   1. RESOURCE SUBSCRIPTIONS. pi's MCP client connects Draw and uses its tools, but it
+//   1. RESOURCE SUBSCRIPTIONS. pi's MCP client connects Inkfinity and uses its tools, but it
 //      only listens for `*/list_changed`; it drops `notifications/resources/updated`. So a Send
 //      on the board never reaches the model. This adapter owns one extra connection, subscribes
 //      to the board's inbox, holds the GET event stream open, and wakes a turn on a Send.
 //
-//   2. SKILLS. Draw advertises the SEP-2640 skills extension and serves a skill library;
+//   2. SKILLS. Inkfinity advertises the SEP-2640 skills extension and serves a skill library;
 //      pi has no SEP-2640 support and its own on-disk skill loader. This adapter enumerates the
 //      library over MCP (`skills/list`), materializes it into a digest-keyed cache, and hands pi
 //      that directory from `resources_discover` — so board skills become first-class native skills
@@ -31,7 +31,7 @@ export default function (pi: ExtensionAPI) {
     state.busy = false;
     if (!state.dirty) return;
     state.dirty = false;
-    state.ctx?.ui.notify("Draw skills changed upstream — run /reload to pick them up.", "info");
+    state.ctx?.ui.notify("Inkfinity skills changed upstream — run /reload to pick them up.", "info");
   });
 
   pi.on("session_start", async (event, ctx: ExtensionContext) => {
@@ -40,23 +40,23 @@ export default function (pi: ExtensionAPI) {
     // identity.ts. Resolve it here, on the first session_start, and never at module scope.
     try { resolveIdentity(pi, state); } catch (e) { log(state, "identity:", (e as Error).message); }
     if (event.reason !== "startup" && event.reason !== "reload") return;
-    if (state.config.nowake) { ctx.ui.setStatus("draw", `board: ${state.board} (wake off)`); return; }
-    ctx.ui.setStatus("draw", `board: ${state.board}`);
+    if (state.config.nowake) { ctx.ui.setStatus("inkfinity", `board: ${state.board} (wake off)`); return; }
+    ctx.ui.setStatus("inkfinity", `board: ${state.board}`);
     try {
       await openInboxSubscription(state, ctx);
     } catch (e) {
-      ctx.ui.notify(`Draw: ${(e as Error).message}`, "warn");
-      state.ctx?.ui.setStatus("draw", `board: ${state.board} (offline)`);
+      ctx.ui.notify(`Inkfinity: ${(e as Error).message}`, "warn");
+      state.ctx?.ui.setStatus("inkfinity", `board: ${state.board} (offline)`);
     }
   });
 
-  // Tell the model who it is on the board. The shim's session and pi's own `draw` MCP session are
+  // Tell the model who it is on the board. The shim's session and pi's own `inkfinity` MCP session are
   // different sessions; a Send is addressed to THIS name, so the model must `open`/`say` as it.
   pi.on("before_agent_start", (event) => {
     if (state.config.nowake) return undefined;
     return {
-      systemPrompt: `${event.systemPrompt}\n\nDraw: you are reachable on board "${state.board}" as agent "${state.agent}" (display name "${state.name}"). ` +
-        `When you use the draw tools, pass agent "${state.agent}" so replies and Sends reach you. Use board_follow to move to another board.`,
+      systemPrompt: `${event.systemPrompt}\n\nInkfinity: you are reachable on board "${state.board}" as agent "${state.agent}" (display name "${state.name}"). ` +
+        `When you use the Inkfinity tools, pass agent "${state.agent}" so replies and Sends reach you. Use board_follow to move to another board.`,
     };
   });
 

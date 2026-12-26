@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Render each parity frame with our stripped renderer into parity/ours/<frame>.png, at the same
-// viewport Draw's reference uses (see framing.mjs). With --theme, feed the captured board
+// viewport Inkfinity's reference uses (see framing.mjs). With --theme, feed the captured board
 // theme to the renderer so stored colours resolve through role / literalColor / dark re-ink.
 //
 //   node render-ours.mjs [--force] [--theme] [frame...]
@@ -53,7 +53,7 @@ function parseArgs(argv) {
   return opts;
 }
 
-/** Wrap a content SVG in Draw's frame chrome (name band + border) at the reference size. */
+/** Wrap a content SVG in Inkfinity's frame chrome (name band + border) at the reference size. */
 function withChrome(inner, frameEl, vp, bg) {
   const nested = inner.replace(
     /^<svg[^>]*>/,

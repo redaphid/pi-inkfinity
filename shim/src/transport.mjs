@@ -1,10 +1,10 @@
-// Draw transport, the board's push that pi's built-in MCP client drops.
+// Inkfinity transport, the board's push that pi's built-in MCP client drops.
 //
 // The spec is MCP 2026-07-28 (the v2 line). A v2 client sends no `initialize` and no
 // `Mcp-Session-Id`. Its revision, `clientInfo` and capabilities ride in every request's `_meta`,
 // and wake is one `subscriptions/listen` stream the server pushes `notifications/resources/updated`
 // down, with a `: keepalive` comment every 15 s so an idle stream stays open. We speak that
-// directly, so the shim is a first-class v2 client, the same revision draw's own core speaks, never
+// directly, so the shim is a first-class v2 client, the same revision Inkfinity's own core speaks, never
 // the deprecated 2025-11-25 handshake (`initialize` plus `resources/subscribe` on a GET SSE stream).
 import fs from "node:fs";
 import { parseInbox, openArguments } from "./protocol.mjs";
@@ -60,10 +60,10 @@ function readToken(url) {
   if (process.env.PI_INKFINITY_TOKEN) return process.env.PI_INKFINITY_TOKEN;
   const best = tokenEntry(url);
   if (best) return best.token;
-  throw new Error(`no stored MCP credential for ${url}; run /mcp login draw in pi, or set PI_INKFINITY_TOKEN`);
+  throw new Error(`no stored MCP credential for ${url}; run /mcp login inkfinity in pi, or set PI_INKFINITY_TOKEN`);
 }
 
-export class DrawTransport {
+export class InkfinityTransport {
   /** @param {{url?:string, board?:string, agent?:string, name?:string, avatar?:object, token?:string, instance?:string, log?:(...a:any[])=>void}} opts */
   constructor(opts = {}) {
     this.url = opts.url || process.env.PI_INKFINITY_URL || DEFAULT_URL;
@@ -75,7 +75,7 @@ export class DrawTransport {
     this.clientName = opts.clientName || `pi-inkfinity-shim/${this.agent}`;
     this.opened = null;
     this.avatar = opts.avatar || { paths: [{ d: "M4 12 H20 M12 4 V20", stroke: "#8a6d1f", width: 2 }] };
-    this.log = opts.log || ((...a) => console.log("[draw]", ...a));
+    this.log = opts.log || ((...a) => console.log("[inkfinity]", ...a));
     this.token = opts.token || null;
     this.inbox = this.#inboxFor(this.board);
     this.connected = false;
@@ -133,7 +133,7 @@ export class DrawTransport {
         try { fresh = readToken(this.url); } catch { /* fall through */ }
         if (fresh && fresh !== this.token) { this.token = fresh; return this.post(message, extraHeaders, { retried: true, signal }); }
       }
-      throw new Error("Draw rejected the token; run /mcp login draw");
+      throw new Error("Inkfinity rejected the token; run /mcp login inkfinity");
     }
     return res;
   }
@@ -205,14 +205,14 @@ export class DrawTransport {
       throw e;
     }
     this.#restart();
-    this.dispatch({ method: "draw/resync", params: {} });
+    this.dispatch({ method: "inkfinity/resync", params: {} });
   }
 
   /** On v2 the listen stream IS the subscription, so (re)start it for the current inbox. */
   async subscribeInbox() { this.#restart(); }
   async unsubscribeInbox() { /* v2 has no separate unsubscribe, since the stream's lifetime is the subscription */ }
 
-  /** Call a draw MCP tool (adds the board argument). */
+  /** Call an Inkfinity MCP tool (adds the board argument). */
   async call(tool, args = {}) {
     const r = await this.rpc("tools/call", { name: tool, arguments: { board: this.board, ...args } });
     return { text: r?.content?.[0]?.text ?? "", isError: !!r?.isError, raw: r };
@@ -268,7 +268,7 @@ export class DrawTransport {
           { accept: "text/event-stream", "mcp-method": "subscriptions/listen" },
           { signal: this.#ctrl.signal },
         );
-        // draw answers a refusal as JSON-RPC with HTTP 200, so classify by content type, not status alone.
+        // Inkfinity answers a refusal as JSON-RPC with HTTP 200, so classify by content type, not status alone.
         const type = res.headers.get("content-type") ?? "";
         if (!res.ok || !type.includes("text/event-stream") || !res.body) {
           const text = await res.text().catch(() => "");
@@ -277,7 +277,7 @@ export class DrawTransport {
         }
         tries = 0;
         // Anything sent while the stream was down is only in the inbox, so have the owner re-read it.
-        this.dispatch({ method: "draw/resync", params: {} });
+        this.dispatch({ method: "inkfinity/resync", params: {} });
         const rd = res.body.getReader(), dec = new TextDecoder();
         let buf = "", idle;
         for (;;) {

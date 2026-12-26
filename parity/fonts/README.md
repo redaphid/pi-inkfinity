@@ -1,6 +1,6 @@
 # Parity fonts
 
-The board's families, at the weights Excalidraw/Draw render. Kept out of the package so the
+The board's families, at the weights Excalidraw/Inkfinity render. Kept out of the package so the
 harness stays self-contained; `render/render-ours.mjs` puts both this directory and
 `render/fonts/` on the rasterizer's fontconfig path.
 

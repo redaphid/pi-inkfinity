@@ -34,11 +34,11 @@ const storedToken = () => {
 };
 
 const token = process.env.PI_INKFINITY_TOKEN || storedToken();
-if (!token) skip("no draw token; run /mcp login draw or set PI_INKFINITY_TOKEN");
+if (!token) skip("no Inkfinity token; run /mcp login inkfinity or set PI_INKFINITY_TOKEN");
 if (!fs.existsSync(MCP_CLI)) skip(`no mcp-cli checkout at ${MCP_CLI} (set MCP_CLI)`);
 
 const config = path.join(os.tmpdir(), `mcp-cli-contract-${process.pid}.json`);
-fs.writeFileSync(config, JSON.stringify({ mcpServers: { draw: { url: SERVER, headers: { Authorization: `Bearer ${token}` } } } }));
+fs.writeFileSync(config, JSON.stringify({ mcpServers: { inkfinity: { url: SERVER, headers: { Authorization: `Bearer ${token}` } } } }));
 
 const mcp = (args, timeout) =>
   spawnSync("bun", ["run", "src/index.ts", "-c", config, ...args], {
@@ -50,16 +50,16 @@ const mcp = (args, timeout) =>
   });
 
 try {
-  // 1. A to-spec v2 client lists draw's tools.
+  // 1. A to-spec v2 client lists Inkfinity's tools.
   const ls = mcp(["ls"], 60_000);
   if (ls.error) skip(`could not run bun: ${ls.error.message}`);
   if (ls.status !== 0) fail(`mcp-cli ${REVISION} ls exited ${ls.status}: ${(ls.stderr || ls.stdout || "").slice(0, 300)}`);
-  if (!/^draw\b/m.test(ls.stdout) || !/\bok\b/.test(ls.stdout))
-    fail(`mcp-cli ${REVISION} ls did not show draw as ok: ${ls.stdout.slice(0, 300)}`);
-  console.log(`ok: mcp-cli ${REVISION} listed draw (independent to-spec client)`);
+  if (!/^inkfinity\b/m.test(ls.stdout) || !/\bok\b/.test(ls.stdout))
+    fail(`mcp-cli ${REVISION} ls did not show inkfinity as ok: ${ls.stdout.slice(0, 300)}`);
+  console.log(`ok: mcp-cli ${REVISION} listed inkfinity (independent to-spec client)`);
 
   // 2. A to-spec v2 client opens subscriptions/listen on the inbox, which the server acknowledged.
-  const watch = mcp(["resource", "watch", "draw", `draw://boards/${BOARD}/inbox`], 8000);
+  const watch = mcp(["resource", "watch", "inkfinity", `draw://boards/${BOARD}/inbox`], 8000);
   const out = `${watch.stdout}\n${watch.stderr}`;
   if (!/subscriptions\/listen/.test(out))
     fail(`mcp-cli ${REVISION} did not open subscriptions/listen: ${out.slice(0, 300)}`);

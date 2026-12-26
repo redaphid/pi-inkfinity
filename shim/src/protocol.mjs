@@ -1,4 +1,4 @@
-// Draw protocol shapes — ONE place that knows what the server actually sends.
+// Inkfinity protocol shapes — ONE place that knows what the server actually sends.
 //
 // The shim used to hand-copy the server's wire shapes into transport.mjs and index.ts: the
 // channel payload, the inbox JSON, the resource-updated notification, `skills/list`. Every

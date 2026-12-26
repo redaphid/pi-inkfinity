@@ -1,13 +1,13 @@
 # Render parity: measured results
 
-Fixture: the `mcp-cli` board (dark navy, `color.canvas #0e1630`). Reference is Draw's own
+Fixture: the `mcp-cli` board (dark navy, `color.canvas #0e1630`). Reference is Inkfinity's own
 `read({area:{frame},as:"image"})` render at the viewport `framing.mjs` decodes (width
 `clamp(round(frameW),1024,2048)`, a 34px chrome band, content height `round(W*frameH/frameW)-1`).
 
 Reproduce:
 
 ```sh
-node parity/capture.mjs                 # refs + theme.json over the draw MCP (needs a token)
+node parity/capture.mjs                 # refs + theme.json over the Inkfinity MCP (needs a token)
 node parity/render-ours.mjs --force --theme
 node --test parity/parity.test.mjs      # floors + out/<frame>-{sbs,diff}.png
 ```
@@ -59,7 +59,7 @@ fonts); the harness framing was already in place, since a fair comparison needs 
    filter are known.
 4. **Text layout.** 1441 text elements; the renderer emits one `<text>` per stored line and does
    not run Excalidraw's wrapping/auto-resize/letter-spacing.
-5. **Exact stroke and arrowhead geometry.** roughjs runs at the version Draw names (4.6.6),
+5. **Exact stroke and arrowhead geometry.** roughjs runs at the version Inkfinity names (4.6.6),
    but Excalidraw master has moved to `@excalidraw/sloppy`; option drift shows as uncorrelated
    jitter. Arrowheads are triangle/V, not the full cardinality set.
 6. **Rasterizer.** rsvg-convert (cairo/pango) against Excalidraw's canvas renderer leaves

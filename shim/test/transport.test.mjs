@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { DrawTransport } from "../src/transport.mjs";
+import { InkfinityTransport } from "../src/transport.mjs";
 
 const URL = "https://draw.test/mcp";
 const BOARD = "board-name-rusty-conquistador";
@@ -45,10 +45,10 @@ const defaultHandler = ({ body }) => {
   return jsonRpc(body?.id ?? 0, { content: [{ type: "text", text: "ok" }] });
 };
 
-const authFile = (token) => {
+const authFile = (token, name = "inkfinity") => {
   const file = path.join(home, ".pi/agent/mcp-auth.json");
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ draw: { serverUrl: URL, tokens: { access_token: token }, tokensExpireAt: 9_000_000_000_000 } }));
+  fs.writeFileSync(file, JSON.stringify({ [name]: { serverUrl: URL, tokens: { access_token: token }, tokensExpireAt: 9_000_000_000_000 } }));
 };
 
 beforeEach(() => {
@@ -80,7 +80,7 @@ afterEach(() => {
 });
 
 const transportOf = (opts = {}) =>
-  new DrawTransport({ url: URL, board: BOARD, agent: "pi-test", token: "test-token", log: () => {}, ...opts });
+  new InkfinityTransport({ url: URL, board: BOARD, agent: "pi-test", token: "test-token", log: () => {}, ...opts });
 const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
 const methods = () => calls.map((call) => call.body?.method);
 
@@ -172,7 +172,7 @@ test("a listen refusal is not a healthy stream", async () => {
       : defaultHandler({ body });
   const transport = transportOf();
   let resyncs = 0;
-  transport.on("draw/resync", () => resyncs++);
+  transport.on("inkfinity/resync", () => resyncs++);
   transport.listen();
   await new Promise((r) => setTimeout(r, 50));
   assert.equal(resyncs, 0, "a refusal must not count as an opened subscription");
@@ -199,6 +199,16 @@ test("a listen retry uses the refreshed token", async () => {
   const seen = calls.filter((c) => c.body?.method === "subscriptions/listen").map((c) => c.headers.authorization);
   assert.deepEqual(seen, ["Bearer stale", "Bearer fresh"]);
   transport.close();
+});
+
+test("a sign-in stored under either server name still authorizes the wake", async () => {
+  delete process.env.PI_INKFINITY_TOKEN;
+  for (const name of ["inkfinity", "draw"]) {
+    calls = [];
+    authFile(`token-from-${name}`, name);
+    await transportOf().connect();
+    assert.equal(calls[0].headers.authorization, `Bearer token-from-${name}`);
+  }
 });
 
 test("a silent stream is re-opened", async () => {

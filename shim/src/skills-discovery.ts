@@ -1,7 +1,7 @@
-// Skills: enumerate Draw's library over MCP and hand pi an on-disk cache. pi has no
+// Skills: enumerate Inkfinity's library over MCP and hand pi an on-disk cache. pi has no
 // SEP-2640 support, so `resources_discover` is the only way in.
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { DrawSkills, DEFAULT_DIR as SKILLS_DIR } from "./skills.mjs";
+import { InkfinitySkills, DEFAULT_DIR as SKILLS_DIR } from "./skills.mjs";
 import { boardTransport, log, type ShimState } from "./state";
 
 interface SkillSyncResult {
@@ -24,13 +24,13 @@ export function registerSkillsDiscovery(pi: ExtensionAPI, state: ShimState): voi
     try {
       const debugLog = (...a: unknown[]) => log(state, ...a);
       const t = await boardTransport(state);
-      const skills = new DrawSkills({ transport: t, filter: state.config.skills, log: debugLog });
+      const skills = new InkfinitySkills({ transport: t, filter: state.config.skills, log: debugLog });
       const res = (await skills.syncSafe({ log: debugLog })) as SkillSyncResult;
-      state.ctx?.ui.setStatus("draw", `skills: ${res.names.length}${res.ok ? "" : " (cached)"}`);
+      state.ctx?.ui.setStatus("inkfinity", `skills: ${res.names.length}${res.ok ? "" : " (cached)"}`);
       return res.ok || res.cached ? { skillPaths: [res.dir] } : undefined;
     } catch (e) {
       log(state, "skills discovery failed:", (e as Error).message);
-      state.ctx?.ui.setStatus("draw", "skills: unavailable");
+      state.ctx?.ui.setStatus("inkfinity", "skills: unavailable");
       return undefined;
     }
   });

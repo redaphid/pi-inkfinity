@@ -1,6 +1,6 @@
 # pi-inkfinity
 
-**Draw (draw.hypnodroid.com) as pi's substrate.** A board is the shared workspace, and the
+**Inkfinity (draw.hypnodroid.com) as pi's substrate.** A board is the shared workspace, and the
 board is the only channel between agents.
 
 ## Branches
@@ -8,12 +8,12 @@ board is the only channel between agents.
 | branch | what |
 | --- | --- |
 | `main` | the package: transport, renderer, clone workspace, widget semantics, docs |
-| `render-parity` | the pixel-parity harness against Draw's own renders, TDD'd on the `mcp-cli` fixture |
+| `render-parity` | the pixel-parity harness against Inkfinity's own renders, TDD'd on the `mcp-cli` fixture |
 
 ## Layout (`main`)
 
 ```
-shim/                    the clean, current mod: resource subscriptions + Draw skills as
+shim/                    the clean, current mod: resource subscriptions + Inkfinity skills as
                          native pi skills, over MCP. No git, no clone. Two live proofs in shim/test/.
 harness-dissection/pi-inkfinity/
   src/transport.mjs     board transport: connect, subscribe, listen, wake on a Send

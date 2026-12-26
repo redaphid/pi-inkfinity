@@ -2,7 +2,7 @@
 // Run: node shim/test/resilience.mjs
 import http from "node:http";
 import assert from "node:assert/strict";
-import { DrawTransport } from "../src/transport.mjs";
+import { InkfinityTransport } from "../src/transport.mjs";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -29,9 +29,9 @@ const srv = http.createServer((req, res) => {
 });
 await new Promise((r) => srv.listen(0, r));
 const url = `http://127.0.0.1:${srv.address().port}/mcp`;
-const t = new DrawTransport({ url, board: "b", agent: "a", token: "t1", log: () => {}, idleMs: 20_000 });
+const t = new InkfinityTransport({ url, board: "b", agent: "a", token: "t1", log: () => {}, idleMs: 20_000 });
 let resyncs = 0;
-t.on("draw/resync", () => resyncs++);
+t.on("inkfinity/resync", () => resyncs++);
 
 await t.connect();
 assert.equal(opens, 1, "opened the board once");

@@ -24,7 +24,7 @@ export function surfaceSends(state: ShimState, sends: Send[]): void {
   }).join("\n") + `\n(${link(state)})`;
 
   state.pi.sendMessage(
-    { customType: "draw", content: text, display: true, details: { sends: fresh } },
+    { customType: "inkfinity", content: text, display: true, details: { sends: fresh } },
     state.busy ? { triggerTurn: true, deliverAs: "followUp" } : { triggerTurn: true },
   );
 }

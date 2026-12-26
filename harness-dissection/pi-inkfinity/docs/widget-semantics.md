@@ -1,6 +1,6 @@
 # Widget semantics — architecture
 
-Excalidraw stores a flat bag of elements. Draw layers meaning on top of it: an element is a
+Excalidraw stores a flat bag of elements. Inkfinity layers meaning on top of it: an element is a
 *part of a widget*, a widget is *an instance of a definition*, a shape has a *role*, a frame is a
 *step or a lane*, a link is *an action*. Nothing in the Excalidraw file says any of that directly;
 it is spread across `customData.widget`, `frameId`, `groupIds`, `link`, the board theme, and the

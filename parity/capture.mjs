@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Fetch Draw's own render of each parity frame into parity/ref/<frame>.png.
+// Fetch Inkfinity's own render of each parity frame into parity/ref/<frame>.png.
 //
-// The reference is the baseline: Draw's server-side picture of the board. We ask the same
+// The reference is the baseline: Inkfinity's server-side picture of the board. We ask the same
 // `read` tool the MCP exposes and keep the image content block. The credential is read from
 // ~/.pi/agent/mcp-auth.json (or PI_INKFINITY_TOKEN) at call time and never written down.
 //
@@ -9,7 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { DrawTransport } from "../harness-dissection/pi-inkfinity/src/transport.mjs";
+import { InkfinityTransport } from "../harness-dissection/pi-inkfinity/src/transport.mjs";
 
 import { FRAMES } from "./framing.mjs";
 
@@ -58,7 +58,7 @@ async function main() {
   const opts = parseArgs(process.argv.slice(2));
   fs.mkdirSync(refDir, { recursive: true });
 
-  const tr = new DrawTransport({ board: BOARD, agent: "parity-capture" });
+  const tr = new InkfinityTransport({ board: BOARD, agent: "parity-capture" });
   await tr.connect();
   try {
     // The theme is the board's design spec, not a secret: keep it offline so renders reproduce.

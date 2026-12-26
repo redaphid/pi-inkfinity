@@ -1,10 +1,10 @@
 {
   "name": "pi-inkfinity",
   "version": "0.1.0",
-  "description": "Draw as pi's substrate — the board is the only channel between agents",
+  "description": "Inkfinity as pi's substrate — the board is the only channel between agents",
   "type": "module",
   "license": "MIT",
-  "keywords": ["pi-package", "pi", "draw", "mcp", "swarm", "excalidraw"],
+  "keywords": ["pi-package", "pi", "inkfinity", "mcp", "swarm", "excalidraw"],
   "pi": {
     "extensions": ["./src/index.ts"],
     "skills": ["./skills"]

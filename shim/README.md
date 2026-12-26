@@ -1,12 +1,12 @@
 # pi-inkfinity-shim
 
-Two small pi adapters for [Draw](https://draw.hypnodroid.com) — nothing else.
+Two small pi adapters for [Inkfinity](https://draw.hypnodroid.com) — nothing else.
 
-1. **Resource subscriptions.** pi's built-in MCP client connects Draw and uses its tools,
+1. **Resource subscriptions.** pi's built-in MCP client connects Inkfinity and uses its tools,
    but it only listens for `*/list_changed`; it drops `notifications/resources/updated`. So a
    board **Send** never reaches the model. The shim owns one extra connection, subscribes to the
    board's inbox, holds the GET event stream open, and wakes a turn on a Send.
-2. **Skills.** Draw advertises the SEP-2640 skills extension and serves a skill library. pi
+2. **Skills.** Inkfinity advertises the SEP-2640 skills extension and serves a skill library. pi
    has no SEP-2640 support and its own on-disk skill loader. The shim enumerates the library over
    MCP (`skills/list`), materializes it into a digest-keyed cache, and hands pi that directory from
    `resources_discover` — so board skills become first-class native pi skills.
@@ -20,7 +20,8 @@ later decisions.)
 pi install /path/to/pi-mod/shim           # or: pi -e ./shim/src/index.ts for one run
 ```
 
-`mcp.json` should already have `draw` for the board tools; the shim does not register it.
+`mcp.json` should already have `inkfinity` for the board tools; the shim does not register it. An older
+entry named `draw` also works, because the shim finds the stored token by the server's URL.
 
 ## Configuration
 
@@ -32,7 +33,7 @@ pi install /path/to/pi-mod/shim           # or: pi -e ./shim/src/index.ts for on
 | `PI_INKFINITY_NAME` | the agent id | the board display name (must be unique) |
 | `PI_INKFINITY_SKILLS` | `all` | `all`, `library`, `off`, or a comma list of skill names |
 | `PI_INKFINITY_CACHE` | `~/.cache/pi-inkfinity/skills` | where the skill library is materialized |
-| `PI_INKFINITY_TOKEN` | stored `/mcp login draw` token | an explicit bearer token |
+| `PI_INKFINITY_TOKEN` | stored `/mcp login inkfinity` token | an explicit bearer token |
 | `PI_INKFINITY_NOWAKE` | — | `1` disables the subscription wake |
 | `PI_INKFINITY_HEARTBEAT_MS` | `60000` | presence heartbeat interval (the server drops an agent idle for 5 min) |
 | `PI_INKFINITY_DEBUG` | — | `1` logs the transport to stderr |
@@ -43,13 +44,13 @@ pi install /path/to/pi-mod/shim           # or: pi -e ./shim/src/index.ts for on
   same channel: an agent that can be woken can answer.
 - `board_follow` — move the wake subscription to another board (the shim follows the model across boards).
 - a `/inkfinity` command — board, wake state, and skill-cache status.
-- every Draw library skill as a native pi skill (e.g. `/skill:concept-seam`).
+- every Inkfinity library skill as a native pi skill (e.g. `/skill:concept-seam`).
 
-The model's system prompt is told its board and agent name, so its `draw` calls (pi's own MCP session) use the same name the Sends are addressed to.
+The model's system prompt is told its board and agent name, so its `inkfinity` calls (pi's own MCP session) use the same name the Sends are addressed to.
 
 **Hardening:** 30 s request timeouts; a dead session (404) is rebuilt and the call replayed; a 401 re-reads the token pi may have refreshed; an idle stream is recycled; after any reconnect the inbox is re-read so Sends missed while down still wake (deduped by id). `node shim/test/resilience.mjs` proves session loss and 401 offline.
 
-An incoming Send is injected as a custom `draw` message and starts a turn. The shim dedups by
+An incoming Send is injected as a custom `inkfinity` message and starts a turn. The shim dedups by
 the board's `send-N` id, and only surfaces Sends addressed to this agent.
 
 ## Verified
@@ -58,7 +59,7 @@ the board's `send-N` id, and only surfaces Sends addressed to this agent.
   in pi's skill list beside its own (checked with a headless pi listing every skill).
 - **Two harnesses** — `test/two-harnesses.mjs` runs two independent pi processes, each with the
   shim, and has each one `board_send` the other. Both directions arrive as a wake, so notification
-  and communication are proven end to end. Run it with a logged-in `draw` server:
+  and communication are proven end to end. Run it with a logged-in `inkfinity` server:
 
   ```bash
   node shim/test/two-harnesses.mjs

@@ -1,7 +1,7 @@
 // Transport probe #4: a long-lived subscribed listener, woken from another session.
 import fs from "node:fs";
 const AUTH = JSON.parse(fs.readFileSync(`${process.env.HOME}/.pi/agent/mcp-auth.json`, "utf8"));
-const ENTRY = AUTH["mcp__draw|https://draw.hypnodroid.com/mcp"];
+const ENTRY = AUTH["mcp__inkfinity|https://draw.hypnodroid.com/mcp"] ?? AUTH["mcp__draw|https://draw.hypnodroid.com/mcp"];
 const URL_ = ENTRY.serverUrl, TOKEN = ENTRY.tokens.access_token;
 const BOARD = "cc-inkfinity-movement", INBOX = `draw://boards/${BOARD}/inbox`;
 const NAME = "Wire Probe 4", AGENT = "wireprobe4";

@@ -1,4 +1,4 @@
-// Pixel-parity harness. For each fixture frame: render ours, diff against Draw's reference,
+// Pixel-parity harness. For each fixture frame: render ours, diff against Inkfinity's reference,
 // assert the measured PSNR/SSIM stay at or above a ratcheting floor, and write the side-by-side
 // and difference images under parity/out/.
 //
@@ -52,7 +52,7 @@ before(() => {
 });
 
 for (const frame of FRAMES) {
-  test(`${frame}: ours agrees with Draw's render`, () => {
+  test(`${frame}: ours agrees with Inkfinity's render`, () => {
     const { psnr, ssim } = runDiff(frame);
     const floor = FLOOR[frame];
     const db = Number.isFinite(psnr) ? psnr.toFixed(3) : "inf";

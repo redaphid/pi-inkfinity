@@ -45,7 +45,7 @@ find "$dir/skills" -type d -name templates -exec sh -c 'cp -n "$1"/*.json "$2"/ 
 cat > "$dir/AGENTS.md" <<MD
 # board workspace — ${board}
 
-A clone of a Draw board. Everything here is a view of it; the board itself is the truth.
+A clone of an Inkfinity board. Everything here is a view of it; the board itself is the truth.
 
 ## Look at the board
     ./view.sh out.png                 # whole board

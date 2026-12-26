@@ -1,10 +1,10 @@
-// Raw MCP transport probe against Draw — settles the resource-subscription path.
+// Raw MCP transport probe against Inkfinity — settles the resource-subscription path.
 // Protocol era: legacy 2025-11-25 (initialize + resources/subscribe + GET SSE).
 import fs from "node:fs";
 
 const AUTH = JSON.parse(fs.readFileSync(`${process.env.HOME}/.pi/agent/mcp-auth.json`, "utf8"));
-const KEY = "mcp__draw|https://draw.hypnodroid.com/mcp";
-const ENTRY = AUTH[KEY];
+const SERVER = "https://draw.hypnodroid.com/mcp";
+const ENTRY = AUTH[`mcp__inkfinity|${SERVER}`] ?? AUTH[`mcp__draw|${SERVER}`]; // draw is the older entry name
 const URL_ = ENTRY.serverUrl;
 const TOKEN = ENTRY.tokens.access_token;
 const BOARD = "cc-inkfinity-movement";
@@ -43,7 +43,7 @@ async function notify(sid, method, params) {
 const init = await rpc(undefined, "initialize", {
   protocolVersion: "2025-11-25",
   capabilities: { resources: { subscribe: true }, tools: {} },
-  clientInfo: { name: "draw-transport-probe", version: "0.1.0" },
+  clientInfo: { name: "inkfinity-transport-probe", version: "0.1.0" },
 });
 const SID = init.res.headers.get("mcp-session-id");
 const negotiated = init.msgs[0]?.result?.protocolVersion;

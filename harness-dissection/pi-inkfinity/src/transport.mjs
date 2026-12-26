@@ -1,4 +1,4 @@
-// Draw transport — the board as pi's coordination plane.
+// Inkfinity transport — the board as pi's coordination plane.
 //
 // Verified against draw.hypnodroid.com (2026-12-17): a legacy 2025-11-25 session,
 // `resources/subscribe` to a board's inbox, then a held-open GET `text/event-stream`,
@@ -29,10 +29,10 @@ function readToken(url) {
   for (const [key, entry] of Object.entries(store)) {
     if (entry?.serverUrl === url && entry?.tokens?.access_token) return entry.tokens.access_token;
   }
-  throw new Error(`no stored MCP credential for ${url}; run /mcp login draw in pi`);
+  throw new Error(`no stored MCP credential for ${url}; run /mcp login inkfinity in pi`);
 }
 
-export class DrawTransport {
+export class InkfinityTransport {
   /** @param {{url?:string, board?:string, agent?:string, name?:string, avatar?:object, token?:string, log?:(...a:any[])=>void}} opts */
   constructor(opts = {}) {
     this.url = opts.url || process.env.PI_INKFINITY_URL || DEFAULT_URL;
@@ -40,7 +40,7 @@ export class DrawTransport {
     this.agent = opts.agent || `pi-${process.pid}`;
     this.name = opts.name || "pi";
     this.avatar = opts.avatar || { paths: [{ d: "M4 12 H20 M12 4 V20", stroke: "#8a6d1f", width: 2 }] };
-    this.log = opts.log || ((...a) => console.log("[draw]", ...a));
+    this.log = opts.log || ((...a) => console.log("[inkfinity]", ...a));
     this.token = opts.token || null;
     this.sessionId = null;
     this.capabilities = null;
@@ -65,7 +65,7 @@ export class DrawTransport {
 
   async post(body, extraHeaders = {}) {
     const res = await fetch(this.url, { method: "POST", headers: this.headers(extraHeaders), body: JSON.stringify(body) });
-    if (res.status === 401) throw new Error("Draw rejected the token; run /mcp login draw");
+    if (res.status === 401) throw new Error("Inkfinity rejected the token; run /mcp login inkfinity");
     if (this.#stream === null && res.headers.get("mcp-session-id")) this.sessionId = res.headers.get("mcp-session-id");
     const text = await res.text();
     if (text.includes("event-stream") || text.includes("data:")) return parseSSE(text);
@@ -102,7 +102,7 @@ export class DrawTransport {
   async subscribeInbox() { return this.rpc("resources/subscribe", { uri: this.inbox }); }
   async unsubscribeInbox() { return this.rpc("resources/unsubscribe", { uri: this.inbox }); }
 
-  /** Call a draw MCP tool. */
+  /** Call an Inkfinity MCP tool. */
   async call(tool, args = {}) {
     const r = await this.rpc("tools/call", { name: tool, arguments: { board: this.board, ...args } });
     return { text: r?.content?.[0]?.text ?? "", isError: !!r?.isError, raw: r };
