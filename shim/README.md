@@ -48,7 +48,11 @@ entry named `draw` also works, because the shim finds the stored token by the se
 
 The model's system prompt is told its board and agent name, so its `inkfinity` calls (pi's own MCP session) use the same name the Sends are addressed to.
 
-**Hardening:** 30 s request timeouts; a dead session (404) is rebuilt and the call replayed; a 401 re-reads the token pi may have refreshed; an idle stream is recycled; after any reconnect the inbox is re-read so Sends missed while down still wake (deduped by id). `node shim/test/resilience.mjs` proves session loss and 401 offline.
+**Hardening:** 30 s request timeouts; an idle stream is recycled; after any reconnect the inbox is re-read, so Sends
+missed while down still wake (deduped by id). A connect that fails is tried again until the session ends, and `/new`,
+`/resume` and `/fork` connect again. Access tokens live 15 minutes and an idle pi refreshes none, so on a 401 the shim
+refreshes through pi's own credential store, under pi's lock (`src/auth.mjs`). If the inbox still can't be read, the
+agent is woken anyway and told to read it with its own tools.
 
 An incoming Send is injected as a custom `inkfinity` message and starts a turn. The shim dedups by
 the board's `send-N` id, and only surfaces Sends addressed to this agent.
@@ -65,10 +69,15 @@ the board's `send-N` id, and only surfaces Sends addressed to this agent.
   node shim/test/two-harnesses.mjs
   ```
 
+- **Idle, `/new` and late starts** — `node shim/test/idle-wake.mjs` runs a real pi against stand-ins on localhost (no
+  sign-in needed): it must wake on a Send after its token expired, after `/new`, and when it started before the board was up.
+
 ## Layout
 
 ```
 src/index.ts       the extension: session_start/subscribe, resources_discover, board_send
+src/auth.mjs       the access token, refreshed through pi's own store
+src/wake.mjs       retries that keep the agent reachable
 src/transport.mjs  one MCP connection with a held-open GET event stream
 src/skills.mjs     skills/list -> a digest-keyed on-disk skill cache
 test/              the live proofs

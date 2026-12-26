@@ -1,7 +1,9 @@
 // One mutable object holds the session. In particular `board` lives here, not at module scope:
 // `board_follow` moves it and every derived link reads the current value.
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { getPackageDir } from "@earendil-works/pi-coding-agent";
 import { InkfinityTransport } from "./transport.mjs";
+import { piRefresher } from "./auth.mjs";
 import type { ShimConfig } from "./config";
 import { initialIdentity } from "./identity";
 
@@ -16,6 +18,10 @@ export interface ShimState {
   ctx?: ExtensionContext;
   busy: boolean;
   dirty: boolean;
+  /** A wake for a Send that could not be read went out, and none was read since. */
+  unread: boolean;
+  /** The session is over: stop reconnecting. */
+  closed: boolean;
   /** Send ids already surfaced, so a re-delivered Send wakes only once. */
   readonly surfaced: Set<string>;
 }
@@ -30,6 +36,8 @@ export function createState(pi: ExtensionAPI, config: ShimConfig): ShimState {
     name: identity.name,
     busy: false,
     dirty: false,
+    closed: false,
+    unread: false,
     surfaced: new Set<string>(),
   };
 }
@@ -44,14 +52,14 @@ export function link(state: ShimState): string {
 
 export function boardTransport(state: ShimState): Promise<InkfinityTransport> {
   if (state.connecting) return state.connecting;
-  // Deliberately never cleared on failure: one connect attempt per session, matching pi's session
-  // lifecycle (session_shutdown resets it).
+  // Cleared on failure, so the next caller (or keepConnecting) tries again.
   state.connecting = (async () => {
     const t = new InkfinityTransport({
       url: state.config.url,
       board: state.board,
       agent: state.agent,
       name: state.name,
+      refresh: piRefresher({ url: state.config.url, packageDir: getPackageDir(), log: (...a: unknown[]) => log(state, ...a) }),
       log: (...a: unknown[]) => log(state, ...a),
     });
     await t.connect({ announce: true });
@@ -59,5 +67,7 @@ export function boardTransport(state: ShimState): Promise<InkfinityTransport> {
     log(state, "connected", state.board, "as", state.agent, `(${state.name})`);
     return t;
   })();
-  return state.connecting;
+  const mine = state.connecting;
+  mine.catch(() => { if (state.connecting === mine) state.connecting = undefined; });
+  return mine;
 }
