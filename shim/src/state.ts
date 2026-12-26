@@ -20,6 +20,8 @@ export interface ShimState {
   dirty: boolean;
   /** A wake for a Send that could not be read went out, and none was read since. */
   unread: boolean;
+  /** Token refreshes under way; never rejects. */
+  refreshing?: Promise<unknown>;
   /** The session is over: stop reconnecting. */
   closed: boolean;
   /** Send ids already surfaced, so a re-delivered Send wakes only once. */
@@ -50,6 +52,16 @@ export function link(state: ShimState): string {
   return `${new globalThis.URL(state.config.url).origin}/b/${state.board}`;
 }
 
+/** pi's own refresh, remembered while it runs so a shutdown can wait for it. */
+function refresher(state: ShimState): (stale: string) => Promise<string | null> {
+  const refresh = piRefresher({ url: state.config.url, packageDir: getPackageDir(), log: (...a: unknown[]) => log(state, ...a) });
+  return (stale) => {
+    const running = refresh(stale);
+    state.refreshing = Promise.all([state.refreshing, running]);
+    return running;
+  };
+}
+
 export function boardTransport(state: ShimState): Promise<InkfinityTransport> {
   if (state.connecting) return state.connecting;
   // Cleared on failure, so the next caller (or keepConnecting) tries again.
@@ -59,7 +71,7 @@ export function boardTransport(state: ShimState): Promise<InkfinityTransport> {
       board: state.board,
       agent: state.agent,
       name: state.name,
-      refresh: piRefresher({ url: state.config.url, packageDir: getPackageDir(), log: (...a: unknown[]) => log(state, ...a) }),
+      refresh: refresher(state),
       log: (...a: unknown[]) => log(state, ...a),
     });
     await t.connect({ announce: true });

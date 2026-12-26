@@ -110,6 +110,8 @@ export class InkfinityTransport {
    */
   async post(message, extraHeaders = {}, { retried = false, signal } = {}) {
     if (!retried) this.#pickToken();
+    // Another call may move this.token on while this one is out, so a 401 is judged by the token it carried.
+    const used = this.token;
     const res = await fetch(this.url, {
       method: "POST", headers: this.headers(extraHeaders), body: JSON.stringify(message),
       signal: signal ?? AbortSignal.timeout(this.timeoutMs),
@@ -119,8 +121,8 @@ export class InkfinityTransport {
         let fresh = null;
         try { fresh = readToken(this.url); } catch { /* fall through */ }
         // pi refreshed nothing since: an idle pi never does, so refresh here.
-        if (!fresh || fresh === this.token) fresh = await this.refresh(this.token);
-        if (fresh && fresh !== this.token) { this.token = fresh; return this.post(message, extraHeaders, { retried: true, signal }); }
+        if (!fresh || fresh === used) fresh = await this.refresh(used);
+        if (fresh && fresh !== used) { this.token = fresh; return this.post(message, extraHeaders, { retried: true, signal }); }
       }
       throw new Error("Inkfinity rejected the token; run /mcp login inkfinity");
     }

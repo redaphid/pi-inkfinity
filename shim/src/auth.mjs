@@ -11,9 +11,9 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-/** Where pi keeps its state. Windows sets no HOME, so the home directory comes from the OS there. */
+/** Where pi keeps its state, found as pi finds it: Windows sets no HOME, so the OS names the home directory. */
 export const agentDir = (env = process.env) =>
-  env.PI_CODING_AGENT_DIR || path.join(env.HOME || os.homedir(), ".pi", "agent");
+  env.PI_CODING_AGENT_DIR?.replace(/^~(?=$|[\\/])/, os.homedir()) || path.join(os.homedir(), ".pi", "agent");
 
 /**
  * pi's stored sign-in for `url`: the entry whose token lives longest. The same server can be stored
@@ -34,6 +34,17 @@ export function storedSignIn(url, dir = agentDir()) {
 const serverOf = (key) => /^mcp__(.+?)\|/.exec(key)?.[1] ?? null;
 
 /**
+ * Whether `mcp.json` gives the server an OAuth client of its own. pi stores no such client beside the tokens, and a
+ * refresh sent as another client can end the sign-in, so those are left to pi.
+ */
+const hasOwnClient = (name) =>
+  [path.join(agentDir(), "mcp.json"), path.join(process.cwd(), ".pi", "mcp.json")].some((file) => {
+    if (!fs.existsSync(file)) return false;
+    const { mcpServers = {} } = JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
+    return Object.entries(mcpServers).some(([server, config]) => server.replace(/-/g, "_") === name && config?.oauth);
+  });
+
+/**
  * Refreshes through pi's own MCP sign-in code, found in the running pi's package. Returns
  * `async (stale) => token`, the token to use in place of `stale`, or null where this pi has no such code
  * or the sign-in is over.
@@ -43,7 +54,7 @@ export function piRefresher({ url, packageDir, load = (file) => import(file), lo
   return async (stale) => {
     try {
       const name = serverOf(storedSignIn(url)?.key ?? "");
-      if (!name) return null;
+      if (!name || hasOwnClient(name)) return null;
       code ??= load(pathToFileURL(path.join(packageDir, "dist", "extensions", "mcp", "oauth.js")).href);
       const { McpOAuthCredentialStore, createMcpAuthProvider } = await code;
       const store = new McpOAuthCredentialStore().forServer(name, url);

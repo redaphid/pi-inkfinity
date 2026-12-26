@@ -21,12 +21,14 @@ export async function keepConnecting(connect, { stopped = () => false, failed = 
 
 /**
  * Hands the inbox to `surface`. The notification alone proves that a Send waits, so a read that keeps failing
- * still wakes the agent, through `unreadable`, to read it with its own tools.
+ * still wakes the agent, through `unreadable`, to read it with its own tools. Once `stopped()` it touches nothing:
+ * reading takes the Sends off the board, and a session that ended can no longer hand them on.
  */
-export async function readToWake(read, surface, unreadable, { retries = READ_RETRIES } = {}) {
-  for (let tries = 0; ; tries++) {
+export async function readToWake(read, surface, unreadable, { stopped = () => false, retries = READ_RETRIES } = {}) {
+  for (let tries = 0; !stopped(); tries++) {
     try { return surface(await read()); }
     catch (e) {
+      if (stopped()) return;
       if (tries >= retries.length) return unreadable(e);
       await pause(retries[tries]);
     }

@@ -18,7 +18,7 @@ const INBOX = `draw://boards/${BOARD}/inbox`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (what, ms = 20000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(50)) if (what()) return true; return false; };
 
-let good = "token-1", refreshToken = "refresh-1", refreshes = 0, down = false, sent = 0, waiting = [], streams = new Set();
+let good = "token-1", refreshToken = "refresh-1", refreshes = 0, slowRefresh = 0, down = false, unreadable = false, sent = 0, waiting = [], streams = new Set();
 const server = http.createServer(async (req, res) => {
   let raw = "";
   for await (const chunk of req) raw += chunk;
@@ -30,6 +30,7 @@ const server = http.createServer(async (req, res) => {
     if (form.get("refresh_token") !== refreshToken) return json({ error: "invalid_grant" }, 400);
     refreshes += 1;
     good = `token-${refreshes + 1}`; refreshToken = `refresh-${refreshes + 1}`;
+    if (slowRefresh) await sleep(slowRefresh);
     return json({ access_token: good, refresh_token: refreshToken, token_type: "Bearer", expires_in: 900 });
   }
   if (pathname.startsWith("/.well-known/oauth-protected-resource")) return json({ resource: `${origin}/mcp`, authorization_servers: [origin] });
@@ -49,6 +50,7 @@ const server = http.createServer(async (req, res) => {
     streams.add(res); res.on("close", () => streams.delete(res));
     return;
   }
+  if (message.method === "resources/read" && unreadable) return json({ error: "ink everywhere" }, 503);
   const result = message.method === "resources/read"
     ? { contents: [{ uri: INBOX, text: JSON.stringify({ sends: waiting.splice(0) }) }] }
     : { content: [{ type: "text", text: "ok" }] };
@@ -109,7 +111,25 @@ await sleep(1500);
 check("listens again after /new", await until(() => streams.size > 0, 8000));
 send("new watch");
 check("wakes on a Send after /new", await pi.heard("new watch"));
-pi.child.kill();
+
+unreadable = true;
+send("ink on the log");
+await sleep(300);
+pi.say({ id: "m", type: "new_session" }); // the ended session must neither take the Send nor bring pi down
+await sleep(1000);
+unreadable = false;
+check("wakes the next session on a Send the last one could not read", await pi.heard("ink on the log"));
+
+slowRefresh = 1000;
+good = "expired-again";
+send("lights out");
+await until(() => refreshes === 2);
+pi.child.kill("SIGTERM");
+await until(() => pi.child.exitCode !== null || pi.child.signalCode !== null);
+slowRefresh = 0;
+const [kept] = Object.values(JSON.parse(fs.readFileSync(path.join(agent, "mcp-auth.json"), "utf8")));
+check("keeps the sign-in when pi quits during a refresh", kept.tokens.refresh_token === refreshToken);
+waiting = [];
 await until(() => streams.size === 0, 5000);
 
 down = true;

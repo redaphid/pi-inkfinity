@@ -30,6 +30,8 @@ export default function (pi: ExtensionAPI) {
   pi.on("agent_start", () => { state.busy = true; });
   pi.on("agent_settled", () => {
     state.busy = false;
+    // The turn may have read the inbox with its own tools, so the next Send that can't be read here wakes again.
+    state.unread = false;
     if (!state.dirty) return;
     state.dirty = false;
     state.ctx?.ui.notify("Inkfinity skills changed upstream — run /reload to pick them up.", "info");
@@ -44,7 +46,7 @@ export default function (pi: ExtensionAPI) {
     if (state.config.nowake) { ctx.ui.setStatus("inkfinity", `board: ${state.board} (wake off)`); return; }
     ctx.ui.setStatus("inkfinity", `board: ${state.board}`);
     // Not awaited: pi waits for this handler, and a board that is down must not hold the session up.
-    void keepConnecting(() => openInboxSubscription(state, ctx), {
+    void keepConnecting(() => openInboxSubscription(state), {
       stopped: () => state.closed,
       failed: (e: Error, tries: number) => {
         log(state, "connect failed:", e.message);
@@ -64,12 +66,14 @@ export default function (pi: ExtensionAPI) {
     };
   });
 
-  pi.on("session_shutdown", () => {
+  pi.on("session_shutdown", async () => {
     state.closed = true;
     state.transport?.close();
     state.transport = undefined;
     state.connecting = undefined;
     state.ctx = undefined;
+    // pi waits for this. A refresh cut off after the server rotated the token would lose the person's sign-in.
+    await state.refreshing;
   });
 
   registerSkillsDiscovery(pi, state);

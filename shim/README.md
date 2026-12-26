@@ -51,8 +51,9 @@ The model's system prompt is told its board and agent name, so its `inkfinity` c
 **Hardening:** 30 s request timeouts; an idle stream is recycled; after any reconnect the inbox is re-read, so Sends
 missed while down still wake (deduped by id). A connect that fails is tried again until the session ends, and `/new`,
 `/resume` and `/fork` connect again. Access tokens live 15 minutes and an idle pi refreshes none, so on a 401 the shim
-refreshes through pi's own credential store, under pi's lock (`src/auth.mjs`). If the inbox still can't be read, the
-agent is woken anyway and told to read it with its own tools.
+refreshes through pi's own credential store, under pi's lock (`src/auth.mjs`). It can't where pi is a compiled binary or
+`mcp.json` gives the server its own `oauth` client. If the inbox can't be read, the agent is woken anyway and told to
+read it with its own tools.
 
 An incoming Send is injected as a custom `inkfinity` message and starts a turn. The shim dedups by
 the board's `send-N` id, and only surfaces Sends addressed to this agent.

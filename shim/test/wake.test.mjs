@@ -55,6 +55,36 @@ test("an inbox that cannot be read wakes the agent all the same", async () => {
   assert.equal(why, "the lamp is out");
 });
 
+test("a session that ended while a read was failing reads and wakes nothing more", async () => {
+  let reads = 0;
+  await readToWake(async () => { reads += 1; throw new Error("the lamp is out"); }, () => assert.fail("read"), () => assert.fail("woke"), { stopped: () => reads >= 1, retries: [1, 1] });
+  assert.equal(reads, 1);
+});
+
+test("two calls that meet a dead token together both go through", async () => {
+  await withStore({ [`mcp__inkfinity|${URL}`]: entry("dead") }, async (dir) => {
+    const real = globalThis.fetch;
+    globalThis.fetch = async (_url, { headers, body }) => {
+      await new Promise((r) => setTimeout(r, 5));
+      return headers.authorization === "Bearer live"
+        ? Response.json({ jsonrpc: "2.0", id: JSON.parse(body).id, result: { contents: [{ text: "[]" }] } })
+        : new Response("", { status: 401 });
+    };
+    try {
+      const refresh = async () => { fs.writeFileSync(path.join(dir, "mcp-auth.json"), JSON.stringify({ [`mcp__inkfinity|${URL}`]: entry("live") })); return "live"; };
+      const t = new InkfinityTransport({ url: URL, board: "b", agent: "a", token: "dead", log: () => {}, refresh });
+      assert.deepEqual(await Promise.all([t.readInbox(), t.readInbox()]), [[], []]);
+    } finally { globalThis.fetch = real; }
+  });
+});
+
+test("a server with an OAuth client of its own is left to pi", async () => {
+  await withStore({ [`mcp__my_draw|${URL}`]: entry("dead") }, async (dir) => {
+    fs.writeFileSync(path.join(dir, "mcp.json"), JSON.stringify({ mcpServers: { "my-draw": { url: URL, oauth: { clientId: "mine" } } } }));
+    assert.equal(await piRefresher({ url: URL, packageDir: "/pi", load: () => assert.fail("must not refresh") })("dead"), null);
+  });
+});
+
 test("a 401 with no newer token stored is refreshed, and the call goes out again", async () => {
   await withStore({ [`mcp__inkfinity|${URL}`]: entry("dead") }, async () => {
     const real = globalThis.fetch, sent = [];
@@ -101,6 +131,6 @@ test("a sign-in stored by an older pi, or a pi without this code, refreshes to n
 
 test("pi's directory is found where the OS sets no HOME, as on Windows", () => {
   assert.equal(agentDir({}), path.join(os.homedir(), ".pi", "agent"));
-  assert.equal(agentDir({ HOME: "/home/ada" }), path.join("/home/ada", ".pi", "agent"));
+  assert.equal(agentDir({ PI_CODING_AGENT_DIR: "~/kept" }), `${os.homedir()}/kept`);
   assert.equal(agentDir({ PI_CODING_AGENT_DIR: "/elsewhere" }), "/elsewhere");
 });
